@@ -13,7 +13,7 @@ GOLDEN = [
     ("superqwen", "chat", "Jiunsong/SuperQwen3.8-27b-abliterated-MLX-4bit", "llms/Jiunsong/SuperQwen3.8-27b-abliterated-MLX-4bit", 16.1),
     ("gemma", "chat", "thdekerk/Huihui-gemma-4-31B-it-v2-MLX-8bit", "llms/thdekerk/Huihui-gemma-4-31B-it-v2-MLX-8bit", 33.8),
     ("qwen35", "chat", "mlx-community/Huihui-Qwen3.6-35B-A3B-Claude-4.7-Opus-abliterated-mlx-8bit", "llms/mlx-community/Huihui-Qwen3.6-35B-A3B-Claude-4.7-Opus-abliterated-mlx-8bit", 36.8),
-    ("arete", "chat", "Duckets/Arete-27B-MLX-4bit", "llms/Duckets/Arete-27B-MLX-4bit", 16.08),
+    ("arete", "chat", "mlx-community/Arete-27B-OptiQ-4bit", "llms/mlx-community/Arete-27B-OptiQ-4bit", 20.61),
 ]
 
 

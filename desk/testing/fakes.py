@@ -70,9 +70,11 @@ class FakeLlmBackend:
         self.script = script
         self.proc: _FakeBackendProcess | None = None
         self.spawn_extra_args: list[str] | None = None
+        self.spawn_draft: tuple[Path, str] | None = None
 
-    def spawn(self, python, model_path, port, log_path, extra_args=None):
+    def spawn(self, python, model_path, port, log_path, extra_args=None, draft=None):
         self.spawn_extra_args = extra_args
+        self.spawn_draft = draft
         log_path = Path(log_path)
         log_path.parent.mkdir(parents=True, exist_ok=True)
         with log_path.open("a", encoding="utf-8") as log_file:

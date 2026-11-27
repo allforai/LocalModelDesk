@@ -90,6 +90,19 @@ class ManifestStore:
                                                      revision=data["revision"], source_path=f["path"])
                                         for f in data["files"]),
                             fetched_at="2026-11-06T00:00:00Z", source="pinned")
+        if entry.key == "arete":
+            # Two repositories: the OptiQ weights (entry.hf_repo) plus the MTP head
+            # from netprojects remapped under draft/. Per-file repo/revision/source_path
+            # win over the entry-level defaults during fetch.
+            data = json.loads(Path(__file__).with_name("arete-manifest.json").read_text())
+            return Manifest(repo=entry.hf_repo,
+                            files=tuple(ManifestFile(
+                                path=f["path"], size=f["size"],
+                                repo=f.get("repo", entry.hf_repo),
+                                revision=f.get("revision", data["revision"]),
+                                source_path=f.get("source_path", f["path"]),
+                            ) for f in data["files"]),
+                            fetched_at="2026-11-27T00:00:00Z", source="pinned")
         if entry.key == "qwen-image":
             from ..media.image_model import files
             return Manifest(repo=entry.hf_repo, files=tuple(ManifestFile(**f) for f in files()),

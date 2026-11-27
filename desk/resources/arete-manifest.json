@@ -1,0 +1,91 @@
+{
+  "revision": "4ee56b7c1f491f7621237aa836ff1a5cba303529",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "size": 1570
+    },
+    {
+      "path": "README.md",
+      "size": 2766
+    },
+    {
+      "path": "chat_template.jinja",
+      "size": 8952
+    },
+    {
+      "path": "config.json",
+      "size": 108476
+    },
+    {
+      "path": "generation_config.json",
+      "size": 244
+    },
+    {
+      "path": "kv_config.json",
+      "size": 1056
+    },
+    {
+      "path": "model-00001-of-00004.safetensors",
+      "size": 5324175241
+    },
+    {
+      "path": "model-00002-of-00004.safetensors",
+      "size": 5334249716
+    },
+    {
+      "path": "model-00003-of-00004.safetensors",
+      "size": 5361861644
+    },
+    {
+      "path": "model-00004-of-00004.safetensors",
+      "size": 3405365120
+    },
+    {
+      "path": "model.safetensors.index.json",
+      "size": 206922
+    },
+    {
+      "path": "optiq/metadata.json",
+      "size": 52787
+    },
+    {
+      "path": "optiq_vision.safetensors",
+      "size": 921497217
+    },
+    {
+      "path": "preprocessor_config.json",
+      "size": 443
+    },
+    {
+      "path": "processor_config.json",
+      "size": 1191
+    },
+    {
+      "path": "tokenizer.json",
+      "size": 19989325
+    },
+    {
+      "path": "tokenizer_config.json",
+      "size": 1202
+    },
+    {
+      "path": "video_preprocessor_config.json",
+      "size": 385
+    },
+    {
+      "path": "draft/config.json",
+      "size": 5067,
+      "repo": "netprojects/Arete-27B-MTP-MLX-4bit",
+      "revision": "bf0bcb0210b119a681e61e497feb5cae47680696",
+      "source_path": "config.json"
+    },
+    {
+      "path": "draft/model-mtp.safetensors",
+      "size": 238934249,
+      "repo": "netprojects/Arete-27B-MTP-MLX-4bit",
+      "revision": "bf0bcb0210b119a681e61e497feb5cae47680696",
+      "source_path": "model-mtp.safetensors"
+    }
+  ]
+}

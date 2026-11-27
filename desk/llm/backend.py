@@ -32,6 +32,7 @@ class LlmBackend(Protocol):
     def spawn(
         self, python: Path, model_path: Path, port: int, log_path: Path,
         extra_args: list[str] | None = None,
+        draft: tuple[Path, str] | None = None,
     ) -> BackendProcess: ...
 
     def health(self, port: int) -> bool: ...
@@ -56,6 +57,7 @@ class MlxLmBackend:
     def spawn(
         self, python: Path, model_path: Path, port: int, log_path: Path,
         extra_args: list[str] | None = None,
+        draft: tuple[Path, str] | None = None,
     ) -> BackendProcess:
         log_path.parent.mkdir(parents=True, exist_ok=True)
         vision = uses_vision(model_path)
@@ -65,11 +67,15 @@ class MlxLmBackend:
             self._vision_ports.discard(port)
         if vision and self.vision_python is not None:
             python = self.vision_python
+        # A draft is only meaningful for the mlx-vlm server (which speaks
+        # --draft-model/--draft-kind); mlx-lm gets no draft flag here.
+        draft_args = ["--draft-model", str(draft[0]), "--draft-kind", draft[1]] if (vision and draft) else []
         argv = [
             str(python), "-s", "-m", *(["mlx_vlm.server"] if vision else ["mlx_lm", "server"]),
             "--model", str(model_path), "--host", "127.0.0.1",
             "--port", str(port),
             *(["--max-num-seqs", "1", "--vision-cache-size", "1"] if vision else (extra_args or [])),
+            *draft_args,
         ]
         with log_path.open("ab") as log_file:
             env = {**os.environ, **self.vision_env} if vision and self.vision_env is not None else None

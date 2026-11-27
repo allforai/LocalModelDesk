@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -8,10 +9,32 @@ from desk.resources.manifest import ManifestFile, ManifestStore
 
 
 GLM = entry("glm")
+ARETE = entry("arete")
 
 
 def make_store(tmp_path, fetcher):
     return ManifestStore(cache_dir_provider=lambda: tmp_path / "manifests", fetcher=fetcher)
+
+
+def test_arete_pinned_manifest_spans_two_repos_and_remaps_the_draft(tmp_path):
+    store = ManifestStore(cache_dir_provider=lambda: tmp_path / "manifests",
+                          fetcher=lambda repo: pytest.fail("arete must not hit the network"))
+    manifest = store.get(ARETE)
+
+    assert manifest.source == "pinned"
+    by_path = {f.path: f for f in manifest.files}
+    assert by_path["config.json"].repo == "mlx-community/Arete-27B-OptiQ-4bit"
+    assert by_path["config.json"].revision == "4ee56b7c1f491f7621237aa836ff1a5cba303529"
+    draft = by_path["draft/model-mtp.safetensors"]
+    assert draft.repo == "netprojects/Arete-27B-MTP-MLX-4bit"
+    assert draft.revision == "bf0bcb0210b119a681e61e497feb5cae47680696"
+    assert draft.source_path == "model-mtp.safetensors"
+    assert manifest.total_bytes == sum(f.size for f in manifest.files) > 20 * 10**9
+
+
+def test_arete_catalog_entry_declares_its_mtp_draft():
+    assert ARETE.draft_kind == "mtp"
+    assert ARETE.draft_relpath == "draft"
 
 
 def test_fresh_fetch_writes_cache_atomically(tmp_path):

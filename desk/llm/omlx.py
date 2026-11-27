@@ -71,12 +71,12 @@ assert d.get('vcs_info',{}).get('commit_id') == %r, 'oMLX source revision mismat
         if result.returncode:
             raise OSError("oMLX 兼容性检查失败: " + result.stderr[-2000:])
 
-    def spawn(self, python, model_path, port, log_path, extra_args=None):
+    def spawn(self, python, model_path, port, log_path, extra_args=None, draft=None):
         self.startup_error = None
         config = json.loads((model_path / "config.json").read_text())
         self._omlx = config.get("model_type") == "qwen4_exp"
         if not self._omlx:
-            return super().spawn(python, model_path, port, log_path, extra_args)
+            return super().spawn(python, model_path, port, log_path, extra_args, draft)
         roots = self._roots()
         base = roots.data_root / "omlx-qwen38"
         models = base / "models"

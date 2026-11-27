@@ -20,6 +20,15 @@ SKIP_DIRS = {
     # （2026-09-23，三条测试同时变红）。
     ".allforai", ".codex", ".venv-image", ".venv-vision", "image-models",
     ".worktrees", ".superpowers",
+    # Pi/agent local state (gitignored): task metadata can quote a model repo id
+    # in a shell command, which is not a second catalog copy.
+    ".pi",
+    # 验收证据快照会引用模型 repo 作为来源（和 docs/ 同一类）。
+    "evidence",
+}
+# 验收文档同样会引用 repo id；它不是目录表的第二份。
+SKIP_FILES = {
+    "integrations/pi/verification.md",
 }
 TEXT_SUFFIXES = {
     ".py", ".sh", ".js", ".mjs", ".html", ".css", ".swift", ".json",
@@ -38,6 +47,11 @@ def iter_text_files(root_dir: Path = REPO):
             path = Path(root) / name
             if path.suffix not in TEXT_SUFFIXES:
                 continue
+            try:
+                if path.relative_to(root_dir).as_posix() in SKIP_FILES:
+                    continue
+            except ValueError:
+                pass
             try:
                 if path.stat().st_size > 5_000_000:
                     continue

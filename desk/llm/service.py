@@ -287,8 +287,17 @@ class LlmService:
             extra_args = self._budget.launch_args(
                 entry.key, _read_model_config(model_dir), entry.gb
             )
+        # Only hand the backend a draft when the catalog says the model ships one
+        # and the directory is really present; a missing draft must not fail the load.
+        draft = None
+        draft_relpath = getattr(entry, "draft_relpath", None)
+        draft_kind = getattr(entry, "draft_kind", None)
+        if draft_relpath and draft_kind:
+            draft_path = model_dir / draft_relpath
+            if draft_path.is_dir():
+                draft = (draft_path, draft_kind)
         try:
-            proc = self._backend.spawn(python, model_dir, self._port, log_path, extra_args=extra_args)
+            proc = self._backend.spawn(python, model_dir, self._port, log_path, extra_args=extra_args, draft=draft)
         except OSError as exc:
             with self._lock:
                 if generation != self._load_generation:
