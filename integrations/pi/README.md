@@ -90,9 +90,9 @@ PI_PACKAGE=/opt/homebrew/lib/node_modules/@earendil-works/pi-coding-agent \
 
 ## 本地权重能力核实（2026-11-05）
 
-- Qwen27、SuperQwen、Gemma 保留视觉权重，使用独立的 mlx-vlm 0.7.12 环境；台面对话和 pi 都能传图片。GLM、Qwen35 的本地包没有视觉权重，图片请求会明确拒绝。
-- 本地配置的文本上下文：GLM 202752 tokens，其余四个 262144 tokens。这是配置声明，并非满窗实测承诺；实际内存额度看 `/api/budget`。
-- 已有五个模型（qwen38-flash-next/qwen35/superqwen/glm/gemma）的 thinking 开/关均已用真实推理核实；Arete-27B 尚未做这项核实。pi 的 off 关闭 thinking，其余档位开启；目前没有把 low/medium/high 解释为已验证的分级思考能力。
+- SuperQwen、Gemma、Arete 保留视觉权重，使用独立的 mlx-vlm 0.7.12 环境；台面对话和 pi 都能传图片。GLM、Qwen35 的本地包没有视觉权重，图片请求会明确拒绝。
+- 本地配置的文本上下文：GLM 202752 tokens，其余五个 262144 tokens。这是配置声明，并非满窗实测承诺；实际内存额度看 `/api/budget`。实测 Arete-27B 能处理 256,299 tokens 的提示（98% 窗口），但默认 mlx-vlm 的 `token_queue_timeout` 600s 会在约 20 万 token 处截断长 prefill。
+- 已有六个模型（qwen38-flash-next/qwen35/superqwen/glm/gemma/arete）的 thinking 开/关均已用真实推理核实。pi 的 off 关闭 thinking，其余档位开启；Arete-27B 模型层另有真实分级的 `reasoning_effort` low/medium/xhigh（实测推理长度不同），但台面/pi 目前只透传开/关，所以 pi 的 low/medium/high 仍不算已验证的分级能力。
 - `LMDESK_MAX_TOKENS=8192` 是默认输出配额，可修改；没有证据表明 8192 是底模最大输出。
 - 网关只接收 base64 PNG/JPEG/WebP data URL，单图最多 5 MiB、整个网关请求最多 10 MiB；台面上传每轮最多两张、单图 3 MiB。不会下载远程图片或读取图片 URL 指向的本地文件。
 - 图片随会话保存并参与后续对话；含图片的会话不参与自动文本字符/token 比例校准和自动摘要，避免将 base64 体积误算为文本。

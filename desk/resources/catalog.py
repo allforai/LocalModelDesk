@@ -94,7 +94,7 @@ CATALOG: tuple[ModelEntry, ...] = (
                     "revision": "4ee56b7c1f491f7621237aa836ff1a5cba303529", "target": "."},
                    {"repo": "netprojects/Arete-27B-MTP-MLX-4bit",
                     "revision": "bf0bcb0210b119a681e61e497feb5cae47680696", "target": "draft"}),
-               draft_kind="mtp", draft_relpath="draft"),
+               tools=True, draft_kind="mtp", draft_relpath="draft"),
 )
 
 

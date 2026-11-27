@@ -1,0 +1,56 @@
+{
+  "date": "2026-11-27",
+  "model": {
+    "key": "arete",
+    "hf_repo": "mlx-community/Arete-27B-OptiQ-4bit",
+    "revision": "4ee56b7c1f491f7621237aa836ff1a5cba303529",
+    "draft_repo": "netprojects/Arete-27B-MTP-MLX-4bit",
+    "draft_revision": "bf0bcb0210b119a681e61e497feb5cae47680696",
+    "declared_max_position_embeddings": 262144,
+    "machine": "M5 Max 128GB"
+  },
+  "thinking": {
+    "enable_thinking_false": {"reasoning_chars": 0, "answer_correct": true},
+    "enable_thinking_true": {"reasoning_present": true, "answer_correct": true},
+    "graded_direct_reasoning_effort": {
+      "low": {"reasoning_chars": 500},
+      "medium": {"reasoning_chars": 758},
+      "xhigh": {"reasoning_chars": 188},
+      "high": {"rejected": true, "server_message": "Unexpected reasoning effort high. Supported types are xhigh (default), medium, and low."}
+    },
+    "desk_and_pi": "only forward enable_thinking on/off; reasoning_effort is not wired"
+  },
+  "tools": {
+    "non_stream": {"tool_calls": ["get_stock({\"item\": \"widget\"})"], "answer_after_result": "widget 还有 17 个", "usage": [290, 25, 315]},
+    "stream": {"delta_tool_calls": true, "finish_reason": "tool_calls", "done": true, "usage": [285, 27, 312]},
+    "pi_real_loop": {"command": "pi --model lmdesk/arete -p '读取 /tmp/arete-tool-test/stock.txt …'", "tool": "read", "answered": "LOCAL-731", "exit": 0}
+  },
+  "context": {
+    "via_desk": [
+      {"prompt_tokens": 5049, "prefill_s": 6.1, "needle_found": true},
+      {"prompt_tokens": 20049, "prefill_s": 29.9, "needle_found": true},
+      {"prompt_tokens": 62543, "prefill_s": 131.9, "needle_found": true},
+      {"prompt_tokens": 131303, "prefill_s": 376.0, "needle_found": true},
+      {"prompt_tokens": 140679, "prefill_s": 382.3, "needle_found": true}
+    ],
+    "near_full": {"prompt_tokens": 256299, "percent_of_window": 97.8, "prefill_s": 1179, "prefill_rate_tok_s": 217.3, "needle_found": true,
+                  "requires": "MLX_VLM_TOKEN_QUEUE_TIMEOUT >= 2400"},
+    "default_limit": "mlx-vlm token_queue_timeout 600s cuts a long prefill at ~200k tokens; observed abort at 188416/256299 (Timed out waiting for 600s for the next generated token)"
+  },
+  "video": {
+    "supported": false,
+    "desk": "gateway normalize_content accepts only text + base64 image_url; video blocks are rejected",
+    "runtime": "mlx_vlm.load_video imports cv2, which is absent from both the repo .venv-vision and the packaged pylibs/vision (ModuleNotFoundError: No module named 'cv2')",
+    "note": "the model config declares video_token_id / video_preprocessor_config, but neither layer can consume video"
+  },
+  "stability": {
+    "duration_s": 900,
+    "requests": 723,
+    "failures": 0,
+    "average_latency_s": 1.24,
+    "max_latency_s": 2.05,
+    "mix": "text + image + native tool, round-robin",
+    "model_still_loaded": true,
+    "log_errors_in_window": 0
+  }
+}
