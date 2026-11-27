@@ -49,6 +49,8 @@ class FakeEntry:
     vision: bool = False
     quant: str | None = None
     params: str | None = None
+    draft_kind: str | None = None
+    draft_relpath: str | None = None
 
 
 def make_entry(key: str = "glm", **overrides: Any) -> FakeEntry:
@@ -146,14 +148,17 @@ class FakeBackend:
         self.hold_health = False
         self.health_release = threading.Event()
         self.spawn_extra_args: list[str] | None = None
+        self.spawn_draft: tuple[Path, str] | None = None
 
     def spawn(self, python: Path | str, model_path: Path | str, port: int, log_path: Path | str,
-              extra_args: list[str] | None = None) -> FakeProcess:
+              extra_args: list[str] | None = None,
+              draft: tuple[Path, str] | None = None) -> FakeProcess:
         # extra_args is stashed on self rather than folded into the ledger tuple: several
         # existing tests unpack/equality-check the ("spawn", ...) entry at its old 5-tuple
         # shape, and this keeps that contract untouched.
         _record(self.calls, "spawn", str(python), str(model_path), port, str(log_path))
         self.spawn_extra_args = extra_args
+        self.spawn_draft = draft
         if self.spawn_exc is not None:
             raise self.spawn_exc
         return self.process

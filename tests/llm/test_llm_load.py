@@ -54,6 +54,22 @@ def test_status_reports_loaded_model_metadata_verbatim(tmp_path):
     }
 
 
+def test_load_passes_a_declared_draft_only_when_its_directory_exists(tmp_path):
+    entry = make_entry(key="arete", vision=True, draft_kind="mtp", draft_relpath="draft")
+
+    absent = make_service(tmp_path / "absent", entries=[entry])
+    absent.service.load("arete")
+    absent.service.wait_settled()
+    assert absent.backend.spawn_draft is None
+
+    present = make_service(tmp_path / "present", entries=[entry])
+    draft = present.paths.models_root / entry.relpath / "draft"
+    draft.mkdir(parents=True)
+    present.service.load("arete")
+    present.service.wait_settled()
+    assert present.backend.spawn_draft == (draft, "mtp")
+
+
 def test_status_idle_has_no_loaded_model(tmp_path):
     testbed = make_service(tmp_path)
 

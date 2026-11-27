@@ -64,20 +64,30 @@
 
 ## 2026-11-27 追加：Arete-27B（第 6 个聊天模型）
 
-模型：`Duckets/Arete-27B-MLX-4bit`（NousResearch Arete-27B 的社区 MLX 4bit 转换，revision
-`bd3f7163ded581ead599600681f3400e7e5634e0`，16.08 GB，带视觉塔），catalog key `arete`，
-`relpath=llms/Duckets/Arete-27B-MLX-4bit`。只做了下面这些核实，**不把 scope 外的东西算进已验收**：
+模型：`mlx-community/Arete-27B-OptiQ-4bit`（NousResearch Arete-27B 的官方 mlx-community
+混合精度 OptiQ 4/8bit 构建，revision `4ee56b7c1f491f7621237aa836ff1a5cba303529`，带视觉塔），
+外加 `netprojects/Arete-27B-MTP-MLX-4bit`（revision `bf0bcb02…`）里 239 MB 的 Qwen3.8 原生
+**MTP 推测头**，映射到模型目录的 `draft/`。catalog key `arete`，
+`relpath=llms/mlx-community/Arete-27B-OptiQ-4bit`，manifest 固定为
+[`desk/resources/arete-manifest.json`](../../desk/resources/arete-manifest.json)（两个 repo 合并）。
+
+台面首次支持 per-model 草稿：目录条目声明 `draft_kind="mtp"`/`draft_relpath="draft"`，
+`MlxLmBackend.spawn` 仅在视觉模型且该目录存在时追加 `--draft-model …/draft --draft-kind mtp`。
+推测解码是无损的——被接受的 token 由主模型验证，输出与不加草稿完全一致，因此这项升级只提速度、不改质量。
 
 | 检查 | 结果 |
 | --- | --- |
-| 权重完整度（`verify_tree` 对 HF manifest） | `state=present`，100%，16,081,491,879 / 16,081,491,879 字节，`gaps=()` |
-| 台面加载 | `/api/llm/status` 报 `loaded_model.key=arete`，走 `mlx_vlm.server`（视觉后端） |
-| 文本推理（网关 `/v1/chat/completions`） | 面积题正确（7×5=35），真实 usage 38/25/63 |
-| 图片推理 | 128×128 纯红 PNG → 回答「红色」，usage 90/2/92 |
+| 权重完整度（`verify_tree` 对固定 manifest） | `state=present`，100%，20,606,463,573 / 20,606,463,573 字节，`gaps=()` |
+| 台面加载 + 草稿 | `/api/llm/status` 报 `loaded_model.key=arete`；进程 argv 含 `--draft-model …/draft --draft-kind mtp`；日志 `Loading speculative drafter (mtp)` → `Drafter ready` |
+| 吞吐（同一台机、同 prompt、512 tok、取 3 次最好） | 旧 4bit 无草稿 31.4 tok/s → 本次 46.2 tok/s，**≈1.47×**；该 prompt 上草稿接受率 82% |
+| 文本推理（网关 `/v1/chat/completions`） | 代码题正确（区间合并函数 + 复杂度），真实 usage 31/512/543 |
+| 图片推理 | 128×128 纯红 PNG → 回答「红色」 |
 | pi 往返 | `pi --model lmdesk/arete -p '…法国的首都是哪里？'` → 「巴黎。」，exit 0 |
-| 扩展同步 | 仓库与已安装 `~/.pi/agent/extensions/lmdesk.ts` SHA-256 均为 `64daa4cb…`；`state=installed` |
+| 扩展同步 | 仓库与已安装 `~/.pi/agent/extensions/lmdesk.ts` SHA-256 均为 `64daa4cb…`；本次未改扩展字节 |
 
 未核实：thinking 各档位、原生工具调用闭环、262144 完整上下文、长时稳定性、视频输入。因此
 `catalog.py` 的 `tools`/`abliterated` 保持 False，README 的 thinking 已核实一句仍只指原五个模型。
-原始数据见 [`evidence/2026-11-27-arete/smoke.json`](evidence/2026-11-27-arete/smoke.json)。
+草稿头是 Qwen3.8 基座头（非专门在 Arete 上训练），只影响接受率、不影响输出。
+原始数据见 [`evidence/2026-11-27-arete-optiq-mtp/smoke.json`](evidence/2026-11-27-arete-optiq-mtp/smoke.json)。
 本次部署：`dist/LocalModelDesk.app` 序贯替换为重签名构建（旧包保留为 `dist/LocalModelDesk.app.old`），未公证。
+旧的 `Duckets/Arete-27B-MLX-4bit`（16 GB）已不再被目录引用，可在台面里删除。

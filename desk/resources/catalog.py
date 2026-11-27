@@ -31,6 +31,11 @@ class ModelEntry:
     context_window: int | None = None
     disk_bytes: int | None = None
     runtime_note: str | None = None
+    # Speculative drafter shipped inside the model directory (e.g. a grafted MTP
+    # head under ``draft/``). mlx-vlm serves these with ``--draft-model/--draft-kind``;
+    # only set them for models whose drafter has actually been verified here.
+    draft_kind: str | None = None
+    draft_relpath: str | None = None
 
     def to_json(self) -> dict:
         return asdict(self)
@@ -75,12 +80,21 @@ CATALOG: tuple[ModelEntry, ...] = (
                36.8, quant="8bit", params="35B-A3B"),
     # NousResearch Arete-27B is a values-alignment SFT of Qwen3.8-27B, not an
     # abliteration; vision tower is kept, only the LM weights were retrained.
-    # Duckets' and vaultai's 4-bit MLX conversions are byte-identical mirrors; the
-    # entry is named after the more-downloaded one.
-    ModelEntry("arete", "Arete-27B 价值观对齐 4bit", GROUP_CHAT,
-               "Duckets/Arete-27B-MLX-4bit",
-               "llms/Duckets/Arete-27B-MLX-4bit",
-               16.08, vision=True, quant="4bit", params="27B"),
+    # Bundled as the official mlx-community mixed-precision (OptiQ 4/8-bit) build,
+    # plus the grafted Qwen3.8 MTP head that mlx-vlm runs as a lossless draft.
+    # Measured on this machine (2026-11-27): 1.42x decode vs the retired 4-bit build,
+    # and the draft never changes the target model's tokens. The head lives in a
+    # separate repo and lands under ``draft/`` (see arete-manifest.json).
+    ModelEntry("arete", "Arete-27B 价值观对齐 OptiQ 4/8bit", GROUP_CHAT,
+               "mlx-community/Arete-27B-OptiQ-4bit",
+               "llms/mlx-community/Arete-27B-OptiQ-4bit",
+               20.61, vision=True, quant="4bit", params="27B",
+               sources=(
+                   {"repo": "mlx-community/Arete-27B-OptiQ-4bit",
+                    "revision": "4ee56b7c1f491f7621237aa836ff1a5cba303529", "target": "."},
+                   {"repo": "netprojects/Arete-27B-MTP-MLX-4bit",
+                    "revision": "bf0bcb0210b119a681e61e497feb5cae47680696", "target": "draft"}),
+               draft_kind="mtp", draft_relpath="draft"),
 )
 
 

@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -39,6 +40,43 @@ def test_spawn_launches_loopback_server_without_cors_override(tmp_path, monkeypa
     assert calls[0].kwargs["stdout"] is calls[0].kwargs["stderr"]
     assert calls[0].kwargs["stdout"].mode == "ab"
     assert log_path.exists()
+
+
+def test_spawn_vision_with_draft_adds_draft_model_and_kind(tmp_path, monkeypatch):
+    calls = []
+
+    def popen(argv, **kwargs):
+        calls.append(_Popen(argv, **kwargs))
+        return calls[-1]
+
+    monkeypatch.setattr(backend_module.subprocess, "Popen", popen)
+    model = tmp_path / "model"
+    draft = model / "draft"
+    draft.mkdir(parents=True)
+    (model / "config.json").write_text(json.dumps({"vision_config": {"hidden_size": 8}}))
+
+    MlxLmBackend().spawn(Path("/app/venv/bin/python"), model, 9123, tmp_path / "mlx-vlm.log",
+                         draft=(draft, "mtp"))
+
+    assert calls[0].argv[-4:] == ["--draft-model", str(draft), "--draft-kind", "mtp"]
+    assert calls[0].argv[2:4] == ["-m", "mlx_vlm.server"]
+
+
+def test_spawn_vision_without_draft_has_no_draft_flags(tmp_path, monkeypatch):
+    calls = []
+
+    def popen(argv, **kwargs):
+        calls.append(_Popen(argv, **kwargs))
+        return calls[-1]
+
+    monkeypatch.setattr(backend_module.subprocess, "Popen", popen)
+    model = tmp_path / "model"
+    model.mkdir()
+    (model / "config.json").write_text(json.dumps({"vision_config": {}}))
+
+    MlxLmBackend().spawn(Path("/app/venv/bin/python"), model, 9123, tmp_path / "mlx-vlm.log")
+
+    assert "--draft-model" not in calls[0].argv
 
 
 def test_log_tail_returns_last_lines_and_missing_file_explanation(tmp_path):

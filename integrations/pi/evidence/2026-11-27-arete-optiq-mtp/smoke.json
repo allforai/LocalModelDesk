@@ -1,0 +1,59 @@
+{
+  "date": "2026-11-27",
+  "upgrade": "arete: Duckets 4bit -> mlx-community OptiQ 4/8bit + grafted MTP head",
+  "model": {
+    "key": "arete",
+    "hf_repo": "mlx-community/Arete-27B-OptiQ-4bit",
+    "revision": "4ee56b7c1f491f7621237aa836ff1a5cba303529",
+    "draft_repo": "netprojects/Arete-27B-MTP-MLX-4bit",
+    "draft_revision": "bf0bcb0210b119a681e61e497feb5cae47680696",
+    "draft_kind": "mtp",
+    "draft_relpath": "draft",
+    "bytes": 20606463573,
+    "state": "present",
+    "percent": 100.0,
+    "gaps": []
+  },
+  "desk": {
+    "loaded_model": {
+      "key": "arete",
+      "name": "Arete-27B 价值观对齐 OptiQ 4/8bit",
+      "hf_repo": "mlx-community/Arete-27B-OptiQ-4bit",
+      "served_id": "mlx-community/Arete-27B-OptiQ-4bit",
+      "vision": true,
+      "quant": "4bit",
+      "params": "27B",
+      "gb": 20.61
+    },
+    "status": "loaded",
+    "server_argv": "-s -m mlx_vlm.server --model /Users/aa/LocalModelDesk/llms/mlx-community/Arete-27B-OptiQ-4bit --host 127.0.0.1 --port 8767 --max-num-seqs 1 --vision-cache-size 1 --draft-model /Users/aa/LocalModelDesk/llms/mlx-community/Arete-27B-OptiQ-4bit/draft --draft-kind mtp"
+  },
+  "speed": {
+    "prompt": "merge overlapping intervals (code), greedy, 512 tokens, server-reported decode tok/s",
+    "arete_optiq_mtp_through_desk": [
+      46.2,
+      44.8,
+      37.1
+    ],
+    "previous_4bit_no_draft": [
+      29.8,
+      31.4,
+      26.4
+    ],
+    "best_ratio": 1.47,
+    "acceptance_pct_on_this_prompt": 82
+  },
+  "behaviour": {
+    "text": "gateway code prompt answered (merge-intervals function + complexity)",
+    "vision": "solid red 128x128 PNG -> 红色",
+    "pi": {
+      "command": "pi --model lmdesk/arete -p '用一句话回答：法国的首都是哪里？'",
+      "exit": 0,
+      "stdout": "法国的首都是巴黎。"
+    }
+  },
+  "extension": {
+    "repo_sha256": "64daa4cb2bb537387f2bf41883efbec1d80da870b039db3d0046c2a642574be6",
+    "installed_sha256": "64daa4cb2bb537387f2bf41883efbec1d80da870b039db3d0046c2a642574be6"
+  }
+}
