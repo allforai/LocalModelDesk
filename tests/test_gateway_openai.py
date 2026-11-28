@@ -54,6 +54,17 @@ def test_parse_minimal_defaults():
     }
 
 
+def test_parse_reasoning_effort_passthrough_and_type_check():
+    parsed = openai_dialect.parse_request({
+        "messages": [{"role": "user", "content": "hi"}], "reasoning_effort": "low"})
+    assert parsed["chat_request"]["reasoning_effort"] == "low"
+    assert "reasoning_effort" not in openai_dialect.parse_request(
+        {"messages": [{"role": "user", "content": "hi"}]})["chat_request"]
+    with pytest.raises(GatewayReject):
+        openai_dialect.parse_request({"messages": [{"role": "user", "content": "hi"}],
+                                      "reasoning_effort": 3})
+
+
 def test_parse_full_fields_passthrough():
     parsed = openai_dialect.parse_request({
         "model": "qwen3-30b", "stream": True, "max_tokens": 64,
