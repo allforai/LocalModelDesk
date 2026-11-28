@@ -52,5 +52,18 @@
     "mix": "text + image + native tool, round-robin",
     "model_still_loaded": true,
     "log_errors_in_window": 0
+  },
+  "wiring": {
+    "full_window_timeout": "MlxLmBackend sets env.setdefault(MLX_VLM_TOKEN_QUEUE_TIMEOUT, 2400) for vision models; deployed process env confirmed",
+    "graded_thinking": "gateway openai_dialect accepts/forwards reasoning_effort; service forwards it only for vision models; lmdesk.ts sets thinkingLevelMap for arete and enables supportsReasoningEffort from its presence",
+    "observed_pi_requests": {
+      "minimal": "low",
+      "low": "low",
+      "medium": "medium",
+      "high": "xhigh",
+      "xhigh": "xhigh",
+      "max": "xhigh",
+      "off": "enable_thinking=false, no reasoning_effort"
+    }
   }
 }

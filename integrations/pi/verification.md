@@ -97,14 +97,19 @@
 | 能力 | 结果 |
 | --- | --- |
 | thinking 开/关 | ✅ 台面网关 `enable_thinking=false` 无 reasoning；`true` 有 `reasoning_content`，答案正确 |
-| 分级 thinking | ✅ 直连模型 `reasoning_effort` low/medium/xhigh 推理长度不同（约 500/758/188 字符）；`high` 不在声明档位，服务端报 “Supported types are xhigh (default), medium, and low.”。台面/pi 目前只透传开/关 |
+| 分级 thinking | ✅ 直连模型 `reasoning_effort` low/medium/xhigh 推理长度不同（约 500/758/188 字符）；`high` 不在声明档位，服务端报 “Supported types are xhigh (default), medium, and low.”。**已接线**（见下） |
 | 原生工具（非流式） | ✅ 发出 `tool_calls`（`get_stock("widget")`），回传结果后正确答 17 |
 | 原生工具（流式） | ✅ 增量 `tool_calls` 参数 + `[DONE]` + 真实 usage |
 | pi 真实工具闭环 | ✅ `pi --model lmdesk/arete` 用 `read` 读 stock.txt → 答 LOCAL-731（猜不到的值） |
 | 长上下文（走台面） | ✅ 5,049 / 20,049 / 62,543 / 131,303 / 140,679 token 的 haystack 检索全部正确；台面后端能扛 382s prefill |
-| 满窗 | ⚠️ 256,299 token（98% 窗口）检索正确，prefill 1179s（约 217 tok/s）；**需把 `MLX_VLM_TOKEN_QUEUE_TIMEOUT` 提到 ≥2400s**。默认 600s 会在约 20 万 token 处 `Timed out waiting for 600s …` 截断 |
+| 满窗 | ✅ 256,299 token（98% 窗口）检索正确，prefill 1179s（约 217 tok/s）；台面已默认给视觉模型设 `MLX_VLM_TOKEN_QUEUE_TIMEOUT=2400`（见下） |
 | 视频输入 | ❌ 台面网关只收 base64 图片（拒收 video block）；vision 运行时缺 `cv2`（`mlx_vlm.load_video` 直接 `ModuleNotFoundError`）。模型声明了 `video_token_id`，但两层都不可用 |
 | 长时稳定性 | ✅ 15 分钟混合（文本/图片/工具）723 请求，0 失败，平均 1.24s、最大 2.05s；模型仍载、内存回落 |
 
-据此把 catalog 的 `tools` 置为 True；`abliterated` 仍为 False。视频与分级 thinking 未接线，不冒充支持。
+据此把 catalog 的 `tools` 置为 True；`abliterated` 仍为 False。视频不支持，不冒充。
+
+### 两项接线（2026-11-27）
+
+- **满窗超时**：`MlxLmBackend` 对视觉模型在 `env` 里 `setdefault("MLX_VLM_TOKEN_QUEUE_TIMEOUT", "2400")`（显式环境变量优先，非视觉模型不设）。部署进程实测带上了该值；默认 600s 会在约 20 万 token 处 `Timed out waiting for 600s …` 截断。
+- **分级思考**：网关 `openai_dialect` 接收并校验 `reasoning_effort`（字符串），`_upstream_payload` 仅对视觉模型透传；`lmdesk.ts` 给 arete 设 `thinkingLevelMap`（minimal/high/max 置 null），并据 `!!model.thinkingLevelMap` 打开 `supportsReasoningEffort`。用回显网关实测 pi 请求体：`--thinking low/medium/xhigh → reasoning_effort=low/medium/xhigh`，`minimal→low`、`high/max→xhigh`，`off → enable_thinking:false` 且不带 `reasoning_effort`。
 原始数据见 [`evidence/2026-11-27-arete-optiq-mtp/capabilities.json`](evidence/2026-11-27-arete-optiq-mtp/capabilities.json)。

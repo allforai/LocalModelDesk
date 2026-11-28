@@ -566,6 +566,10 @@ class LlmService:
         if uses_vision(model_dir):
             # mlx-vlm caches by exact local path; it has no mlx-lm default_model alias.
             payload["model"] = str(model_dir)
+            # Only mlx-vlm understands graded thinking here; the values are the
+            # model's own (verified: low/medium/xhigh).
+            if request.get("reasoning_effort") is not None:
+                payload["reasoning_effort"] = request["reasoning_effort"]
         if "enable_thinking" in request:
             if not isinstance(request["enable_thinking"], bool):
                 raise LlmRejected("invalid_request", "enable_thinking 必须为布尔值")

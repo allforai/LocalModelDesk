@@ -139,6 +139,11 @@ def parse_request(body: object) -> dict:
         raise _bad("'enable_thinking' must be a boolean")
     if model is not None and not isinstance(model, str):
         raise _bad("'model' must be a string")
+    # Graded thinking for mlx-vlm models (they declare their own allowed values,
+    # e.g. low/medium/xhigh); the desk only carries the string through.
+    reasoning_effort = body.get("reasoning_effort")
+    if reasoning_effort is not None and not isinstance(reasoning_effort, str):
+        raise _bad("'reasoning_effort' must be a string")
     return {
         "model": model or None,
         "stream": stream,
@@ -152,6 +157,7 @@ def parse_request(body: object) -> dict:
             "tools": _parse_tools(body.get("tools")),
             "tool_choice": _parse_tool_choice(body.get("tool_choice")),
             **({"enable_thinking": thinking} if thinking is not None else {}),
+            **({"reasoning_effort": reasoning_effort} if reasoning_effort is not None else {}),
         },
     }
 

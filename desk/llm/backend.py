@@ -14,6 +14,13 @@ class BackendHttpError(Exception):
     """An mlx-lm HTTP request failed."""
 
 
+# mlx-vlm aborts a request when no token arrives for MLX_VLM_TOKEN_QUEUE_TIMEOUT
+# (default 600s). A near-full prefill of a 262144-token model measured ~20 min
+# here, so the default silently truncated long prompts. Raise it for the vision
+# server; an explicit value in the environment still wins (we setdefault).
+VISION_TOKEN_QUEUE_TIMEOUT_S = "2400"
+
+
 class BackendProcess(Protocol):
     """The lifecycle operations used by :class:`LlmService`."""
 
@@ -78,7 +85,12 @@ class MlxLmBackend:
             *draft_args,
         ]
         with log_path.open("ab") as log_file:
-            env = {**os.environ, **self.vision_env} if vision and self.vision_env is not None else None
+            env = None
+            if vision:
+                env = dict(os.environ)
+                env.setdefault("MLX_VLM_TOKEN_QUEUE_TIMEOUT", VISION_TOKEN_QUEUE_TIMEOUT_S)
+                if self.vision_env is not None:
+                    env.update(self.vision_env)
             return subprocess.Popen(argv, stdout=log_file, stderr=log_file, env=env)
 
     def log_tail(self, log_path: Path, max_lines: int = 40) -> str:

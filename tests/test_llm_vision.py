@@ -50,6 +50,26 @@ def test_vision_payload_uses_exact_local_path_and_thinking_setting(tmp_path):
     assert req['enable_thinking'] is True
 
 
+def test_vision_payload_forwards_reasoning_effort_but_text_does_not(tmp_path):
+    h = make_loaded(tmp_path)
+    entry = h.entries[0]
+    model = h.paths.models_root / entry.relpath
+    (model / 'config.json').write_text(json.dumps({'vision_config': {'model_type': 'qwen3_5'}}))
+    request = {'messages': [{'role': 'user', 'content': 'x'}], 'reasoning_effort': 'low'}
+    assert h.service._upstream_payload(request, entry)['reasoning_effort'] == 'low'
+
+    (model / 'config.json').write_text(json.dumps({'model_type': 'qwen3_5'}))
+    assert 'reasoning_effort' not in h.service._upstream_payload(request, entry)
+
+
+def test_vision_spawn_raises_the_token_queue_timeout_for_long_prefills(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr('desk.llm.backend.subprocess.Popen', lambda argv, **kw: calls.append((argv, kw)))
+    (tmp_path / 'config.json').write_text('{"vision_config":{"model_type":"qwen3_5"}}')
+    MlxLmBackend().spawn(Path('/py'), tmp_path, 1, tmp_path / 'server.log')
+    assert calls[0][1]['env']['MLX_VLM_TOKEN_QUEUE_TIMEOUT'] == '2400'
+
+
 def test_vision_spawn_isolates_dependencies_and_does_not_pass_text_cache_flags(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr('desk.llm.backend.subprocess.Popen', lambda argv, **kw: calls.append((argv, kw)))

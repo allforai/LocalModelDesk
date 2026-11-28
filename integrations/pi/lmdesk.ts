@@ -60,13 +60,17 @@ const MODELS = [
 ];
 // Local checkpoint config.json text_config.max_position_embeddings, not a tested
 // full-window promise. Actual memory allowance is shown by the desk budget API.
-const CAPABILITIES: Record<string, { context: number; vision: boolean }> = {
+const CAPABILITIES: Record<string, { context: number; vision: boolean; thinkingLevelMap?: Record<string, string | null> }> = {
   "qwen38-flash-next": { context: 262144, vision: true },
   qwen35: { context: 262144, vision: false },
   superqwen: { context: 262144, vision: true },
   glm: { context: 202752, vision: false },
   gemma: { context: 262144, vision: true },
-  arete: { context: 262144, vision: true },
+  // Arete-27B (mlx-vlm) declares graded reasoning_effort low/medium/xhigh. Map Pi's
+  // levels onto exactly those (null = not offered) so the desk only ever forwards a
+  // value the model accepts; other models keep plain on/off via enable_thinking.
+  arete: { context: 262144, vision: true,
+           thinkingLevelMap: { minimal: null, low: "low", medium: "medium", high: null, xhigh: "xhigh", max: null } },
 };
 
 function positiveNumber(name: string, fallback: number): number {
@@ -189,7 +193,9 @@ function streamNative(model: Model<any>, context: TranscriptContext, options?: S
           maxTokensField: "max_tokens",
           supportsStore: false,
           supportsDeveloperRole: false,
-          supportsReasoningEffort: false,
+          // Only models that declare a thinkingLevelMap have verified graded
+          // reasoning_effort; everything else stays on/off via enable_thinking.
+          supportsReasoningEffort: !!model.thinkingLevelMap,
           supportsUsageInStreaming: true,
           supportsStrictMode: false,
         },
@@ -226,11 +232,15 @@ export default function (pi: ExtensionAPI) {
   pi.on("session_start", (_event, ctx) => { ui = ctx.hasUI ? ctx.ui : undefined; });
   pi.registerProvider("lmdesk", {
     baseUrl: GATEWAY, api: "lmdesk-native-tools", apiKey: "lmdesk",
-    models: MODELS.map(([id, name]) => ({
-      id, name: `${name} (本机)`, reasoning: true,
-      input: CAPABILITIES[id].vision ? ["text", "image"] : ["text"], cost: COST,
-      contextWindow: CAPABILITIES[id].context, maxTokens: MAX_TOKENS,
-    })),
+    models: MODELS.map(([id, name]) => {
+      const cap = CAPABILITIES[id];
+      return {
+        id, name: `${name} (本机)`, reasoning: true,
+        input: cap.vision ? ["text", "image"] : ["text"], cost: COST,
+        contextWindow: cap.context, maxTokens: MAX_TOKENS,
+        ...(cap.thinkingLevelMap ? { thinkingLevelMap: cap.thinkingLevelMap } : {}),
+      };
+    }),
     streamSimple(model, context, options) {
       const result = streamNative(model, context, options, (text) => {
         debug(text);
