@@ -72,7 +72,16 @@ def _unrecognized_models_root_message(target: Path, candidates: list[str]) -> st
 def recognized_model_keys(path) -> list[str]:
     """Catalog models that already have files under ``path``."""
     root = normalize_user_path(path)
-    return [model.key for model in list_catalog() if _nonempty_directory(root / model.relpath)]
+    return [model.key for model in list_catalog() if _recognizable_tree(root / model.relpath, model.key == "h3")]
+
+
+def _recognizable_tree(path: Path, h3: bool) -> bool:
+    if not h3:
+        return _nonempty_directory(path)
+    try:
+        return any(p.name != "adapters" and not p.name.startswith(".") for p in path.iterdir())
+    except OSError:
+        return False
 
 
 def _candidate_roots(roots) -> list[Path]:
@@ -115,7 +124,7 @@ def discover_model_roots(roots) -> list[dict]:
         if identity in seen:
             continue
         seen.add(identity)
-        subtrees = [name for name in LEGACY_SUBTREES if _nonempty_directory(path / name)]
+        subtrees = [name for name in LEGACY_SUBTREES if _recognizable_tree(path / name, name == "minimax-h3")]
         model_keys = recognized_model_keys(path)
         if not subtrees and not model_keys:
             continue

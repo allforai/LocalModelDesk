@@ -1,11 +1,20 @@
 """H3 / Music 3 命令行构造的唯一定义点。"""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Sequence
 
 
 H3_BUDGET_GB = 40
+
+
+def h3_adapter_worker(roots):
+    """Use the bundled H3 Python, not the desk's dependency environment."""
+    env = dict(roots.mlx_h3_env)
+    python = roots.mlx_h3_cmd[0] if roots.mode == "bundle" else (
+        os.environ.get("LOCALMODELDESK_MLX_H3_PYTHON") or str(roots.venv_python))
+    return [str(python), "-s", str(roots.media_cli_dir / "h3_adapter_cli.py")], env
 
 
 def build_image_command(image_python: Path, image_cli: Path, model_root: Path, *,
@@ -37,6 +46,7 @@ def build_h3_command(
     ref_audio: Path | None = None,
     use_audio: bool = True,
     seed: int | None = None,
+    turbo_lora: Path | None = None,
 ) -> list[str]:
     """Build the complete argv for an H3 video-generation invocation."""
     command = [
@@ -57,6 +67,8 @@ def build_h3_command(
     ]
     if seed is not None:
         command.extend(("--seed", str(seed)))
+    if turbo_lora is not None:
+        command.extend(("--turbo-lora", str(turbo_lora)))
     for flag, path in (("--first-frame", first_frame), ("--last-frame", last_frame),
                        ("--ref-video" if use_audio else "--ref-video-silent", ref_video),
                        ("--ref-image", ref_image), ("--ref-audio", ref_audio)):

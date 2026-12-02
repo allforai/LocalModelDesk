@@ -77,7 +77,7 @@ def test_history_refill_and_playback(page, tmp_path, audit_violations):
     with launch_test_harness(tmp_path) as harness:
         harness.media_script.jobs.clear()
         harness.media_script.jobs.extend([fast_media_steps(), fast_media_steps()])
-        page.goto(harness.base_url)
+        page.goto(f"{harness.base_url}/#tab=video")
 
         _run_video(page)
         _run_music(page)

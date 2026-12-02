@@ -1,4 +1,5 @@
 """The resumable fetcher keeps partial bytes across attempts (R-resources-06, cross-exam 2026-09-13 G4/J18)."""
+import hashlib
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -56,6 +57,26 @@ def _manifest(tmp_path, files):
     path = tmp_path / "manifest.json"
     path.write_text(json.dumps({"repo": "org/repo", "files": [{"path": p, "size": s} for p, s in files]}))
     return path
+
+
+def test_pinned_hash_replaces_a_same_size_corrupt_final_and_rejects_corrupt_download(tmp_path):
+    server = _Server()
+    target = tmp_path / "adapter.safetensors"
+    partial = tmp_path / "partial"
+    target.write_bytes(b"x" * len(BLOB))
+    try:
+        url = server.endpoint + "/adapter"
+        with pytest.raises(OSError, match="SHA-256"):
+            fetch_cli.fetch_file(url, target, partial, len(BLOB), headers={}, sha256="f" * 64)
+        assert not partial.exists()
+        assert target.read_bytes() != BLOB
+        digest = hashlib.sha256(BLOB).hexdigest()
+        assert fetch_cli.fetch_file(url, target, partial, len(BLOB), headers={}, sha256=digest) == "done"
+        assert target.read_bytes() == BLOB
+        assert fetch_cli.fetch_file(url, target, partial, len(BLOB), headers={}, sha256=digest) == "skipped"
+        assert len(server.paths) == 2
+    finally:
+        server.close()
 
 
 def test_composite_download_uses_each_pinned_source_and_marks_complete(tmp_path):

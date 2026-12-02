@@ -18,6 +18,7 @@ from .errors import (ConfigUnavailableError, ConfirmRequiredError, DownloadBusyE
                      ManifestUnavailableError, PathEscapeError)
 from .events import ResourceEvents
 from .fit import model_fit
+from .h3_adapters import H3Adapters
 from .manifest import ManifestStore, default_fetcher
 from .verify import ModelStatus, unknown_status, verify_tree
 
@@ -73,6 +74,7 @@ class ResourcesService:
             sleep=sleep,
             thread_factory=thread_factory,
         )
+        self.h3_adapters = H3Adapters(self._resolve_paths_or_raise, self._downloader)
 
     def _resolve_paths_or_raise(self):
         """resolve_paths()，把 ConfigCorruptError 翻成 resources 自己的错误码。
@@ -146,6 +148,7 @@ class ResourcesService:
         return self._downloader.progress()
 
     def close(self) -> None:
+        self.h3_adapters.close()
         self._downloader.close()
 
     def delete_model(self, key: str, confirm: str | None = None) -> dict:

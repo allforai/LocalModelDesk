@@ -13,7 +13,7 @@ from typing import Any
 from . import fetch_cli
 from .catalog import entry
 from .errors import (DownloadBusyError, HfCliMissingError, ManifestUnavailableError, MediaBusyError,
-                     NotDownloadingError)
+                     NotDownloadingError, PathEscapeError)
 from .parts import attempt_manifest_path, part_bytes, part_path
 from .verify import verify_tree
 
@@ -57,8 +57,9 @@ class Downloader:
         self._previous_done = 0
         self._previous_sample = 0.0
         self._attempt_wall = 0.0
+        self._models_root = None
 
-    def start(self, key: str) -> DownloadProgress:
+    def start(self, key: str, *, artifact=None, manifest=None, models_root=None) -> DownloadProgress:
         with self._lock:
             if self._handle is not None:
                 raise DownloadBusyError("a download is already running")
@@ -66,20 +67,26 @@ class Downloader:
             if not allowed.get("ok"):
                 reason = allowed.get("reason") or {}
                 raise MediaBusyError(reason.get("message", "heavy work is running"), reason)
-            model = entry(key)
+            model = artifact if artifact is not None else entry(key)
             roots = self._resolve_paths()
+            if models_root is not None and Path(roots.models_root) != models_root:
+                raise DownloadBusyError("模型目录已更改")
             hf_cmd = tuple(roots.hf_cmd)
-            if model.key == "qwen-image":
+            if model.key == "qwen-image" or artifact is not None:
                 # This fetcher is stdlib-only; image downloads do not require an
                 # installed HF CLI or the GPU image environment.
                 hf_cmd = (str(roots.venv_python),)
             if not hf_cmd or not Path(hf_cmd[0]).exists():
                 raise HfCliMissingError("下载所需的 Python 运行时不可用")
             try:
-                manifest = self._manifest_store.get(model, refresh=True)
+                if manifest is None:
+                    manifest = self._manifest_store.get(model, refresh=True)
             except Exception as exc:
                 raise ManifestUnavailableError(f"拿不到 {model.hf_repo} 的文件清单，检查网络后重试") from exc
-            destination = Path(roots.models_root) / model.relpath
+            self._models_root = Path(roots.models_root)
+            destination = self._models_root / model.relpath
+            if artifact is not None and destination.resolve() != self._models_root.resolve() / model.relpath:
+                raise PathEscapeError("LoRA 下载目录超出模型目录")
             provenance = None
             if model.key == "qwen-image":
                 from ..media.image_model import prepare_destination, PROVENANCE
@@ -183,7 +190,7 @@ class Downloader:
             model, manifest = self._model, self._manifest
             if model is None or manifest is None:
                 return
-            root = Path(self._resolve_paths().models_root) / model.relpath
+            root = self._models_root / model.relpath
             done, current = 0, None
             newest = -1.0
             for file in manifest.files:
@@ -236,7 +243,7 @@ class Downloader:
                     self._progress.error = {"code": "download_failed", "message": f"下载进程退出，退出码 {code}", "returncode": code}
             final_status: Any = None
             if self._manifest is not None:
-                final_status = verify_tree(self._model, self._manifest, Path(self._resolve_paths().models_root))
+                final_status = verify_tree(self._model, self._manifest, self._models_root)
                 if not cancelled and code == 0 and self._model.key == "qwen-image" and final_status.state != "present":
                     self._progress.state = "failed"
                     self._progress.error = {"code": "verification_failed", "message": "图片模型文件校验未通过，请重试下载"}
@@ -248,7 +255,7 @@ class Downloader:
         model = self._model
         if model is None:
             return
-        cache = Path(self._resolve_paths().models_root) / model.relpath / ".cache" / "huggingface" / "download"
+        cache = self._models_root / model.relpath / ".cache" / "huggingface" / "download"
         try:
             for path in cache.rglob("*.incomplete"):
                 path.unlink(missing_ok=True)
@@ -260,5 +267,5 @@ class Downloader:
         model = self._model
         if model is None:
             return
-        shutil.rmtree(Path(self._resolve_paths().models_root) / model.relpath / ".cache" / "localmodeldesk",
+        shutil.rmtree(self._models_root / model.relpath / ".cache" / "localmodeldesk",
                       ignore_errors=True)

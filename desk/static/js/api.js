@@ -2,6 +2,7 @@
 const ROUTES = {
   config: "/api/config", configReset: "/api/config/reset", firstRun: "/api/first-run", adopt: "/api/adopt", discoverModels: "/api/models/discover",
   catalog: "/api/resources/catalog", status: "/api/resources/status",
+  h3Loras: "/api/resources/h3-loras",
   download: "/api/resources/download", cancelDownload: "/api/resources/download/cancel",
   deleteModel: "/api/resources/delete", disk: "/api/resources/disk", memory: "/api/memory", deskState: "/api/state",
   budget: "/api/budget",
@@ -92,6 +93,10 @@ export const piIntegrationApply = (action) => json(ROUTES.piIntegration, "POST",
 export const piIntegrationCheck = () => request(ROUTES.piIntegrationCheck, { method: "POST", body: {}, timeoutMs: 12000 });
 
 export const listCatalog = () => request(ROUTES.catalog);
+export const listH3Loras = () => request(ROUTES.h3Loras);
+export const saveH3Lora = (preset) => request(ROUTES.h3Loras, { method: "POST", body: preset, timeoutMs: 30_000 });
+export const scanH3Loras = () => request(`${ROUTES.h3Loras}/scan`, { method: "POST", body: {}, timeoutMs: 60_000 });
+export const ensureH3Lora = (id, sha256) => json(`${ROUTES.h3Loras}/ensure`, "POST", { id, sha256 });
 export const verifyAllModels = async (refresh = false) => {
   const [status, progress] = await Promise.all([
     request(`${ROUTES.status}?refresh=${refresh ? 1 : 0}`),

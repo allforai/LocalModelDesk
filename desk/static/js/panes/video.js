@@ -9,6 +9,7 @@ import { createPromptAssist } from "../widgets/prompt_assist.js";
 import { createSessionPane } from "./media_session.js";
 import { ParamsError, autoTitle, randomSeed, sessionTitle } from "../pure/media_session.js";
 import { hasImage } from "../pure/image_session.js";
+import { loraModes, loraModesLabel, loraState, matchingLora, normalizeLoraRequest, pendingLora } from "../pure/h3_lora.js";
 import { CUSTOM, ORIENTATIONS, frameFollow, matchSize, parseSize, presetsFor, shapeOf, snap32, tierOf, videoCostNote } from "../pure/video_size.js";
 import { renderSegmentSwitch } from "../widgets/segment_switch.js";
 import {
@@ -62,7 +63,7 @@ export function createVideoPane(root, ctx = {}) {
     mode: q("mode"), orientation: q("orientation"), custom: q("custom"), width: q("width"), height: q("height"),
     shapeNote: q("shape-note"), prompt: q("prompt"), size: q("size"), frames: q("frames"), steps: q("steps"), seed: q("seed"),
     start: q("start"), advanced: q("advanced"), advancedError: q("advanced-error"), costNote: q("cost-note"),
-    audio: q("audio"), audioRow: q("audio-row"), uploadStatus: q("upload-status"),
+    audio: q("audio"), audioRow: q("audio-row"), uploadStatus: q("upload-status"), replayStatus: q("replay-status"),
     chip: q("chip"), chipText: q("chip-text"), chipClear: q("chip-clear"), composer: q("composer"), assist: q("assist"),
     firstArea: q("first-area"), firstUpload: q("first-upload"), firstPick: q("first-pick"),
     firstLabel: q("first-label"), firstPreview: q("first-preview"),
@@ -197,6 +198,105 @@ export function createVideoPane(root, ctx = {}) {
   const linkedFailedAt = new Map(); // key -> 最近一次读取失败的时间戳：5 秒内不重复请求（issue #19）
   const LINKED_RETRY_MS = 5000;
   let pane = null;
+  const loraSelect = root.querySelector("[data-video-lora]");
+  const loraNote = root.querySelector("[data-video-lora-status]");
+  const loraPurpose = root.querySelector("[data-video-lora-purpose]");
+  const loraRetry = root.querySelector("[data-video-lora-retry]");
+  let loraChoice = null, loraPresets = [], loraError = "", loraLoading = false, loraRead = 0;
+  let replay = null;
+
+  function clearReplay() {
+    replay = null;
+    if (els.replayStatus) els.replayStatus.textContent = "";
+  }
+
+  const currentLora = () => matchingLora(loraPresets, loraChoice);
+  const activeMode = () => continuing() ? "image" : (els.mode.value || "text");
+  const loraFits = (preset) => loraModes(preset).includes(activeMode());
+
+  function loraProblem() {
+    if (!loraChoice) return "";
+    if (loraError) return loraError;
+    const preset = currentLora();
+    if (!preset) return "该 LoRA 预设或历史版本已不可用，请重新选择";
+    if (preset.supported && !loraFits(preset)) return `此 LoRA 仅用于${loraModesLabel(preset)}`;
+    return preset.supported && preset.state === "present" ? "" : loraState(preset);
+  }
+
+  function showLoras() {
+    if (!loraSelect) return;
+    const selected = currentLora();
+    const options = [{ value: "", label: "关闭" }, ...loraPresets.map((p) => ({
+      value: p.id, label: p.supported ? p.name : `${p.name}（暂不支持）`, disabled: !p.supported,
+    }))];
+    if (loraChoice && !selected) options.push({ value: "stale", label: "历史 LoRA 不可用", disabled: true });
+    if (loraSelect.options.length !== options.length || options.some(({ value, label }, i) =>
+      loraSelect.options[i]?.value !== value || loraSelect.options[i]?.textContent !== label)) {
+      loraSelect.replaceChildren(...options.map(({ value, label, disabled }) => {
+        const option = doc.createElement("option");
+        option.value = value; option.textContent = label; option.disabled = Boolean(disabled); return option;
+      }));
+    }
+    loraSelect.value = loraChoice ? (selected?.id ?? "stale") : "";
+    const status = loraProblem() || (loraChoice ? ["已就绪", selected?.steps ? `${selected.steps} 步` : ""].filter(Boolean).join(" · ") : loraError);
+    loraNote.textContent = status;
+    loraNote.title = status;
+    if (loraPurpose) {
+      loraPurpose.textContent = selected?.purpose || "本地缺失时自动下载。";
+      loraPurpose.title = loraPurpose.textContent;
+    }
+    loraRetry.hidden = !(selected?.supported && loraFits(selected) && (loraError || ["failed", "missing"].includes(selected.state)));
+    els.steps.disabled = Boolean(selected?.supported && loraFits(selected) && selected.steps);
+    if (els.steps.parentElement) els.steps.parentElement.hidden = els.steps.disabled;
+    refreshAvailability();
+  }
+
+  async function readLoras() {
+    if (!loraSelect || loraLoading) return;
+    const read = ++loraRead;
+    try {
+      const { presets } = await api.listH3Loras();
+      if (read !== loraRead) return;
+      const hadMatch = Boolean(currentLora());
+      loraPresets = presets;
+      if (!loraChoice || currentLora()?.state === "present") loraError = "";
+      if (!hadMatch && currentLora()?.state === "missing") void ensureLora();
+    } catch (error) {
+      if (read === loraRead) loraError = error.message;
+    }
+    if (read === loraRead) showLoras();
+  }
+
+  async function ensureLora(force = false, recheck = false) {
+    const preset = currentLora();
+    if (force && preset?.state === "present") { await readLoras(); return; }
+    if (!preset?.supported || !loraFits(preset) ||
+      (preset.state !== "missing" && !(force && preset.state === "failed") && !(recheck && preset.state === "present"))) return;
+    const { id, sha256 } = preset, read = ++loraRead;
+    loraLoading = true;
+    loraError = "";
+    loraPresets = loraPresets.map((p) => p === preset ? { ...p, state: "queued" } : p);
+    showLoras();
+    try {
+      const updated = await api.ensureH3Lora(id, sha256);
+      if (read === loraRead) loraPresets = loraPresets.map((p) => p.id === id ? updated : p);
+    } catch (error) {
+      if (read === loraRead) loraError = error.message;
+    } finally {
+      if (read === loraRead) { loraLoading = false; showLoras(); }
+    }
+  }
+
+  function setLora(lora, { fromHistory = false } = {}) {
+    if (!loraSelect) return;
+    ++loraRead;
+    loraLoading = false;
+    loraChoice = lora?.id && lora?.sha256 ? { id: lora.id, sha256: lora.sha256 } : null;
+    loraError = "";
+    showLoras();
+    if (fromHistory && loraChoice && !currentLora()) void readLoras();
+    else void ensureLora(false, fromHistory);
+  }
 
   const continuing = () => first?.type === "continue";
   const position = (id) => (pane?.currentSession()?.attempts ?? []).findIndex((a) => a.id === id);
@@ -557,8 +657,9 @@ export function createVideoPane(root, ctx = {}) {
     // 不需要 music.js 那个 ref.type==="continue"||chipVisible() 判断（final review Important 1）：一个续写段的
     // refine 会把 first 也设成 {type:"continue"}（sourceOf, L46-49），chipVisible() 因 continuing() 恒真，改种子不隐藏提示条。
     const missing = !!ref?.missing;
-    els.start.disabled = state.disabled || missing || uploading;
-    els.start.title = state.disabled ? state.reason : missing ? chipTextFor(ref) : "";
+    const loraBlock = loraProblem();
+    els.start.disabled = state.disabled || missing || uploading || Boolean(loraBlock);
+    els.start.title = state.disabled ? state.reason : missing ? chipTextFor(ref) : loraBlock;
     if (secondary) {
       for (const button of secondary.buttons) {
         button.disabled = state.disabled;
@@ -574,8 +675,9 @@ export function createVideoPane(root, ctx = {}) {
   async function startJob(params) {
     try { return await api.startVideoJob(params); }
     catch (error) {
-      if (SEGMENT_ERRORS.has(error?.code) || (params.mode === "music_ref" && MUSIC_REF_ERRORS.has(error?.code))) {
+      if (SEGMENT_ERRORS.has(error?.code) || error?.code?.startsWith("lora_") || (params.mode === "music_ref" && MUSIC_REF_ERRORS.has(error?.code))) {
         verbatimError = error;
+        if (error?.code?.startsWith("lora_")) void readLoras();
         if (params.continues && ref?.type === "continue" && ref.attemptId === params.continues) ref = { ...ref, missing: true };
       }
       throw error;
@@ -613,11 +715,12 @@ export function createVideoPane(root, ctx = {}) {
         if (continuing()) first = null;
         renderInputs(); syncChip();
       },
-      onSessionSwitch: () => { brokenIds.clear(); clearChip(); }, // 播放出错的标记只在本会话内有效（issue #18）
+      onSessionSwitch: () => { clearReplay(); brokenIds.clear(); clearChip(); }, // 播放出错的标记只在本会话内有效（issue #18）
       // 新会话：提示词、种子与已选素材清空；方式、画幅、时长、步数保留。
       onNewSession: () => {
         els.prompt.value = ""; els.seed.value = ""; ref = null;
         setFirst(null); setLast(null); setRefVideo(null); setRefImage(null); setSong(null);
+        setLora(null);
         syncChip(); refreshAvailability();
       },
       focus: () => els.prompt.focus?.(),
@@ -648,7 +751,7 @@ export function createVideoPane(root, ctx = {}) {
     try {
       params = readVideoParams({
         prompt: els.prompt.value, size: els.size.value, width: els.width?.value, height: els.height?.value,
-        frames: els.frames.value, steps: els.steps.value, seed: els.seed.value,
+        frames: els.frames.value, steps: currentLora()?.steps ?? els.steps.value, seed: els.seed.value,
       });
     } catch (error) {
       if (!(error instanceof ParamsError)) throw error;
@@ -657,7 +760,7 @@ export function createVideoPane(root, ctx = {}) {
       return;
     }
     const mode = els.mode.value || "text";
-    const body = { session_id: pane.currentId(), ...params };
+    const body = { session_id: pane.currentId(), ...params, ...normalizeLoraRequest(currentLora()) };
     const uploads = [];
     if (continuing()) {
       body.continues = first.attemptId; // 首帧由后端取前一段的最后一帧（B-56），不带 mode 与首帧
@@ -724,6 +827,7 @@ export function createVideoPane(root, ctx = {}) {
     setRefImage(fields.refImageSource ?? null);
     setSong(fields.song ? { ref: fields.song } : null);
     setFirst(nextFirst);
+    setLora(fields.lora, { fromHistory: true });
     pinnedFor = nextFirst; // Z-26：回填恢复的是当时保存的尺寸，带回的首帧不改它
     ref = fields.seed == null && nextFirst?.type !== "continue" ? null : nextRef;
     updateCost();
@@ -750,10 +854,48 @@ export function createVideoPane(root, ctx = {}) {
     pane.settleView();
   }
 
-  function version(attempt) {
+  async function version(attempt) {
     const sessionId = pane.currentId();
     if (pane.availability().disabled || !sessionId) return;
-    generate(versionParams(attempt, sessionId, drawSeed), { fromInputs: false });
+    const recipe = attempt.params?.lora;
+    const params = versionParams(attempt, sessionId, drawSeed);
+    if (!recipe) return generate(params, { fromInputs: false });
+    if (replay?.attemptId === attempt.id) return;
+    clearReplay();
+    pane.setError("");
+    const intent = replay = { attemptId: attempt.id };
+    let target;
+    try {
+      const { presets } = await api.listH3Loras();
+      if (replay !== intent) return;
+      target = matchingLora(presets, recipe);
+      if (!target) throw new Error("找不到历史记录中的原版 LoRA");
+      if (!loraModes(target).includes(params.continues ? "image" : (params.mode ?? "text"))) {
+        throw new Error(`此 LoRA 仅用于${loraModesLabel(target)}`);
+      }
+      // Recheck the actual file without reserving the video generator during download.
+      let state = await api.ensureH3Lora(target.id, target.sha256);
+      while (replay === intent && pendingLora(state)) {
+        if (els.replayStatus) els.replayStatus.textContent = `正在恢复原版 LoRA · ${loraState(state)}，完成后自动生成`;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        if (replay !== intent) return;
+        const { presets: latest } = await api.listH3Loras();
+        state = matchingLora(latest, target);
+      }
+      if (replay !== intent) return;
+      if (state?.state !== "present") throw new Error(state?.message || "无法恢复历史记录中的原版 LoRA");
+      target = state;
+    } catch (error) {
+      if (replay === intent) pane.setError(`${error.message}。请重试，或在高级参数里重新选择 LoRA。`);
+      return;
+    } finally {
+      if (replay === intent) clearReplay();
+    }
+    if (pane.availability().disabled) {
+      pane.setError("原版 LoRA 已就绪，当前不能生成，请稍后再点「换个版本」");
+      return;
+    }
+    return generate({ ...params, ...normalizeLoraRequest(target) }, { fromInputs: false });
   }
 
   // 「配乐…」（S-30）：选一首歌 → 配乐作业走同一条生成路径（提交 → onStarted → 选中新尝试 → 重载会话）。
@@ -777,6 +919,7 @@ export function createVideoPane(root, ctx = {}) {
     setLast(null);
     ref = { type: "continue", index, attemptId: attempt.id };
     setFirst({ type: "continue", attemptId: attempt.id, index });
+    setLora(attempt.params?.lora, { fromHistory: true });
     updateCost();
     syncChip();
     refreshAvailability();
@@ -797,6 +940,7 @@ export function createVideoPane(root, ctx = {}) {
       : fields.ref_image ? { type: "upload", id: fields.ref_image, name: EARLIER_IMAGE } : null;
     prefill({
       mode: fields.mode ?? "text", prompt: fields.prompt ?? "", size, frames: fields.frames, steps: fields.steps, seed,
+      lora: fields.lora,
       last: fields.last_frame ?? null, refVideo: fields.ref_video ?? null, useAudio: fields.use_audio !== false,
       audioStart: Number.isFinite(fields.audio_start) ? fields.audio_start : 0,
       refImageSource, song: musicRef ? fields.refs?.ref_audio ?? null : null,
@@ -812,7 +956,7 @@ export function createVideoPane(root, ctx = {}) {
     pane.setError("");
     setFirst({ type: "ref", ref: pick.ref, title: pick.title, index: pick.index });
     syncChip();
-    refreshAvailability();
+    showLoras(); void ensureLora(); refreshAvailability();
   }
 
   async function useFirstFrame(pick) {
@@ -851,7 +995,9 @@ export function createVideoPane(root, ctx = {}) {
   els.prompt.addEventListener("input", fitPrompt);
   els.prompt.addEventListener("focus", fitPrompt);
   els.prompt.addEventListener("blur", relaxPrompt);
-  els.mode.addEventListener("change", () => { pane.setError(""); renderInputs(); });
+  els.mode.addEventListener("change", () => { pane.setError(""); renderInputs(); showLoras(); void ensureLora(); });
+  loraSelect?.addEventListener("change", () => setLora(loraPresets.find((p) => p.id === loraSelect.value)));
+  loraRetry?.addEventListener("click", () => void ensureLora(true));
   els.size.addEventListener("change", () => {
     if (els.size.value === CUSTOM) {
       const from = parseSize(lastPreset);
@@ -904,8 +1050,9 @@ export function createVideoPane(root, ctx = {}) {
   syncChip();
   return {
     // 每次打开视频页重读图片、音乐会话：卡片上的标题与风格描述可能在别的页改过。
-    refresh: () => { linkedSessions.clear(); linkedFailedAt.clear(); return pane.refresh(); },
-    applyJob: pane.applyJob, poll: pane.poll,
+    refresh: async () => { linkedSessions.clear(); linkedFailedAt.clear(); await Promise.all([pane.refresh(), readLoras()]); },
+    applyJob: pane.applyJob,
+    poll: (state) => { if (!loraLoading && pendingLora(currentLora())) void readLoras(); return pane.poll(state); },
     applyFill: (plan) => pane.applyFill(plan, { refine, prefillOnly: prefillFromLibrary }),
     setHeavyAllowed: pane.setHeavyAllowed, setModelStatus: pane.setModelStatus, setRuntimeStatus: pane.setRuntimeStatus,
     setAssistAvailable: (allowed, reason) => assist?.setAvailable(allowed, reason),

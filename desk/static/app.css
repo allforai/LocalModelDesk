@@ -468,6 +468,9 @@ audio.video-preview-media { width: min(360px, 100%); height: 36px; }
 /* 「看手气 / 优化提示词」与「高级参数」同一行；高窗口里展开的高级参数占满下一行 */
 .composer-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
 .composer-tools>.assist-row{flex:1 1 auto;min-width:0}
+.video-lora-picker{flex-wrap:wrap;margin-top:8px}
+.video-lora-picker label,.video-lora-picker button{white-space:nowrap;flex-shrink:0;font-size:13px}
+.video-lora-picker>[data-video-lora-status]:empty{display:none}
 .composer-tools>.image-advanced{margin-left:auto}
 .composer-tools>.image-advanced[open]{flex-basis:100%;margin-left:0}
 /* 展开后「高级参数」本身仍在右端，不从右跳到左 */

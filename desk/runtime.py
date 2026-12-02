@@ -229,6 +229,7 @@ def build_runtime(host: str = "127.0.0.1", port: int = 8766) -> ProductionRuntim
         append_history=library.append_history,
         executor=SubprocessExecutor(),
         media_sessions=library.media_sessions,
+        resolve_video_lora=resources.h3_adapters.resolve,
     )
     gateway = GatewayService(DeskGatewayBackend(llm, arbiter), _gateway_config_reader())
     gateway.on_rollback = lambda cfg: config.update_config(roots, gateway=cfg)
