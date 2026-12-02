@@ -1,6 +1,7 @@
 // 视频会话的纯逻辑（设计 docs/superpowers/specs/2026-09-27-video-sessions-design.md，第 3a 块）。零 DOM、零 fetch。
 import { ParamsError, SEED_MAX, attemptLabel, positionOf, randomSeed, sessionCardTitle } from "./media_session.js";
 import { CUSTOM, parseSize, sizeError } from "./video_size.js";
+import { normalizeLoraRequest } from "./h3_lora.js";
 
 export const DURATIONS = [[49, "约 2 秒（快速）"], [73, "约 3 秒"], [124, "约 5 秒（常用）"], [192, "约 8 秒"], [243, "约 10 秒"], [362, "约 15 秒（最长）"]];
 export const MODES = { text: "文生", image: "图生", reference: "参考", music_ref: "配乐参考" };
@@ -44,7 +45,7 @@ export function durationLabel(frames) {
 }
 
 export function specLine(params) {
-  return `${params.width}×${params.height} · ${durationLabel(params.frames)} · ${params.steps} 步`;
+  return `${params.width}×${params.height} · ${durationLabel(params.frames)} · ${params.steps} 步${params.lora ? ` · ${params.lora.name}` : ""}`;
 }
 
 // 图生首帧来源（V-22）：续写关系优先于图片会话引用，引用优先于本地上传素材；文生/参考模式无首帧来源。
@@ -86,6 +87,7 @@ export function refineFields(attempt) {
     refVideo: typeof p.ref_video === "string" && p.ref_video ? p.ref_video : null,
     useAudio: typeof p.use_audio === "boolean" ? p.use_audio : true,
     audioStart: Number.isFinite(p.audio_start) && p.audio_start >= 0 ? p.audio_start : 0,
+    ...(p.lora ? { lora: p.lora } : {}),
   };
 }
 
@@ -95,7 +97,8 @@ export function versionParams(attempt, sessionId, draw = randomSeed) {
   const p = attempt?.params ?? {};
   let seed = draw();
   while (seed === p.seed) seed = draw();
-  const base = { session_id: sessionId, prompt: p.prompt, width: p.width, height: p.height, frames: p.frames, steps: p.steps, seed };
+  const base = { session_id: sessionId, prompt: p.prompt, width: p.width, height: p.height, frames: p.frames, steps: p.steps, seed,
+    ...normalizeLoraRequest(p.lora) };
   if (attempt?.continues) {
     const continued = { ...base, continues: attempt.continues };
     if (typeof p.use_audio === "boolean") continued.use_audio = p.use_audio;

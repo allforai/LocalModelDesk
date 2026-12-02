@@ -56,7 +56,7 @@
           </div>
           <div class="composer-tools">
           <div class="assist-row" data-video-assist></div>
-          <details class="image-advanced video-advanced" data-video-advanced><summary>高级参数</summary><div class="advanced-body">
+          <details class="image-advanced video-advanced" data-video-advanced><summary>高级参数 · LoRA</summary><div class="advanced-body">
             <div class="image-params">
               <label>画幅 <select data-video-size></select></label>
               <span class="video-custom-size" data-video-custom hidden><input type="number" data-video-width min="256" max="1344" step="32" aria-label="自定义宽"> × <input type="number" data-video-height min="256" max="1344" step="32" aria-label="自定义高"></span>
@@ -64,12 +64,14 @@
               <label>步数 <input data-video-steps type="number" value="16" min="4" max="50" step="1" required></label>
               <label>种子（留空则每次随机） <input data-video-seed type="number" min="0" max="4294967295" step="1" placeholder="留空则每次随机"></label>
             </div>
+            <div class="file-row video-lora-picker"><label>H3 LoRA <select data-video-lora aria-describedby="video-lora-purpose"><option value="">关闭</option></select></label><span class="hint" id="video-lora-purpose" data-video-lora-purpose>本地缺失时自动下载。</span><span class="hint" data-video-lora-status role="status"></span><button type="button" data-video-lora-retry hidden>重试</button></div>
             <p class="hint hint-busy" data-video-cost-note></p>
             <label class="video-audio" data-video-audio-row hidden><input type="checkbox" data-video-audio checked><span>使用素材的声音</span></label>
             <p class="inline-error" data-video-advanced-error role="alert"></p>
           </div></details>
           </div>
           <p class="hint" data-video-upload-status role="status"></p>
+          <p class="hint" data-video-replay-status role="status"></p>
           <p class="hint hint-busy image-hint" data-video-hint role="status"><span data-video-hint-text></span><button class="btn-secondary btn-sm" data-video-return hidden>回到该会话</button></p>
           <p class="inline-error" data-video-error role="alert"></p>
         </div>
@@ -139,7 +141,21 @@
         </div>
       </div>
     </section>
-    <section id="pane-resources" data-pane="resources" hidden><div class="res-head"><span data-res-disk></span><button data-res-refresh data-icon-name="refresh"><span data-label>重新校验</span></button></div><p class="hint" data-res-root></p><p class="inline-error" data-res-error></p><ul data-res-list></ul></section>
+    <section id="pane-resources" data-pane="resources" hidden><div class="res-head"><span data-res-disk></span><button data-res-refresh data-icon-name="refresh"><span data-label>重新校验</span></button></div><p class="hint" data-res-root></p><p class="inline-error" data-res-error></p><ul data-res-list></ul>
+      <section class="settings-section" data-res-lora-library>
+        <h3>H3 LoRA 预设</h3><p class="hint">提前登记 Hugging Face 权重。视频页选中可用预设时，台面会检查本地文件，缺失才下载。</p>
+        <ul data-lora-list></ul>
+        <details><summary>登记或编辑预设</summary><form data-lora-form>
+          <label>编辑对象 <select name="id"><option value="">新增预设</option></select></label>
+          <label>名称 <input name="name" required></label>
+          <label>Hugging Face 仓库 <input name="repo" placeholder="作者/仓库" required></label>
+          <label>版本 <input name="revision" placeholder="默认 main，保存时固定版本"></label>
+          <label>权重文件 <input name="file" placeholder="仓库内路径/权重.safetensors" required></label>
+          <label>用途说明 <input name="purpose" maxlength="240" placeholder="例如：加速预览、人物特写或动漫风格"></label>
+          <button type="submit">保存预设</button>
+        </form></details><p class="hint" data-lora-library-status role="status"></p>
+      </section>
+    </section>
     <section id="pane-library" data-pane="library" hidden><div class="lib-toolbar" data-lib-toolbar></div><p class="inline-error" data-lib-error></p><div class="lib-view" data-lib-view></div></section>
   </main>
   <aside id="pane-settings" hidden><div class="drawer-head"><h2>设置</h2><button data-close-settings data-icon-name="x" class="btn-secondary btn-sm" aria-label="关闭设置">关闭</button></div>

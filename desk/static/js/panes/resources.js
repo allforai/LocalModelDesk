@@ -4,6 +4,7 @@ import { formatBytes, formatDuration, formatRate } from "../pure/format.js";
 import { rowView } from "../pure/model_status.js";
 import { confirmDialog } from "../widgets/confirm.js";
 import { addIcon } from "../icons.js";
+import { loraState } from "../pure/h3_lora.js";
 
 const ACTION_LABEL = { download: "下载", resume: "续传", cancel: "取消", delete: "删除" };
 const ACTION_ICON = { download: "download", resume: "refresh", cancel: "x", delete: "trash" };
@@ -12,6 +13,81 @@ export function createResourcesPane(root, ctx = {}) {
   const doc = root.ownerDocument;
   let downloadProgress = null;
   let modelsRoot = null;
+  const loraPanel = root.querySelector("[data-res-lora-library]");
+  const loraForm = loraPanel?.querySelector("[data-lora-form]");
+  const loraNotice = loraPanel?.querySelector("[data-lora-library-status]");
+  let loraPresets = [];
+  let renderedLoraCatalog = "";
+  async function refreshLoras() {
+    if (!loraPanel) return;
+    try {
+      loraPresets = (await api.listH3Loras()).presets;
+      const rendered = JSON.stringify(loraPresets);
+      if (rendered === renderedLoraCatalog) return;
+      const list = loraPanel.querySelector("[data-lora-list]");
+      const openDetails = new Set([...list.querySelectorAll("details[open]")].map((d) => d.dataset.loraId));
+      list.replaceChildren();
+      for (const preset of loraPresets) {
+        const row = doc.createElement("li");
+        row.textContent = `${preset.name} · ${loraState(preset)}`;
+        const purpose = doc.createElement("p");
+        purpose.className = "hint";
+        purpose.textContent = preset.purpose;
+        row.append(purpose);
+        const source = doc.createElement("details");
+        source.dataset.loraId = preset.id;
+        source.open = openDetails.has(preset.id);
+        const summary = doc.createElement("summary");
+        summary.textContent = `来源与固定版本 · ${formatBytes(preset.size)}`;
+        const sourceLine = doc.createElement("p");
+        sourceLine.className = "hint";
+        sourceLine.textContent = `${preset.repo} · ${preset.file} · ${preset.revision}`;
+        source.append(summary, sourceLine);
+        row.append(source);
+        if (preset.supported && ["missing", "failed"].includes(preset.state)) {
+          const download = doc.createElement("button");
+          download.type = "button"; download.textContent = preset.state === "failed" ? "重试下载" : "下载 LoRA";
+          download.addEventListener("click", async () => {
+            download.disabled = true;
+            try { await api.ensureH3Lora(preset.id, preset.sha256); await refreshLoras(); }
+            catch (error) { loraNotice.textContent = error.message; }
+            finally { download.disabled = false; }
+          });
+          row.append(download);
+        }
+        list.append(row);
+      }
+      const editor = loraForm.elements.namedItem("id");
+      const options = [["", "新增预设"], ...loraPresets.filter((p) => !p.builtin).map((p) => [p.id, p.name])];
+      if (editor.options.length !== options.length || options.some(([id, name], i) =>
+        editor.options[i]?.value !== id || editor.options[i]?.textContent !== name)) {
+        const previous = editor.value;
+        editor.replaceChildren(...options.map(([id, name]) => {
+          const item = doc.createElement("option"); item.value = id; item.textContent = name; return item;
+        }));
+        editor.value = options.some(([id]) => id === previous) ? previous : "";
+      }
+      renderedLoraCatalog = rendered;
+    } catch (error) { loraNotice.textContent = error.message; }
+  }
+  loraForm?.elements.namedItem("id").addEventListener("change", (event) => {
+    const preset = loraPresets.find((p) => p.id === event.target.value);
+    for (const name of ["name", "repo", "revision", "file", "purpose"]) loraForm.elements.namedItem(name).value = preset?.[name] ?? "";
+  });
+  loraForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const submit = loraForm.querySelector("button[type=submit]");
+    submit.disabled = true; loraNotice.textContent = "正在确认来源和版本…";
+    try {
+      const payload = Object.fromEntries(new FormData(loraForm));
+      const preset = await api.saveH3Lora(payload);
+      await refreshLoras();
+      loraForm.elements.namedItem("id").value = preset.id;
+      loraForm.elements.namedItem("revision").value = preset.revision;
+      loraNotice.textContent = preset.supported ? "已保存。到视频页选择后按需下载。" : "已登记。当前 H3 运行时尚未验证此权重，暂不能使用。";
+    } catch (error) { loraNotice.textContent = error.message; }
+    finally { submit.disabled = false; }
+  });
   const els = {
     refreshBtn: root.querySelector("[data-res-refresh]"),
     list: root.querySelector("[data-res-list]"),
@@ -25,6 +101,7 @@ export function createResourcesPane(root, ctx = {}) {
   }
 
   async function refresh({ revalidate = false } = {}) {
+    if (!root.hidden) void refreshLoras();
     if (els.error) els.error.textContent = "";
     if (revalidate && els.refreshBtn) {
       els.refreshBtn.disabled = true;

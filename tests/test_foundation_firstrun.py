@@ -159,6 +159,16 @@ def test_discovery_is_read_only_and_ranks_complete_tree_first(roots, tmp_path, m
     assert not roots.config_path.exists()
 
 
+def test_lora_only_tree_is_not_adopted_as_the_model_root(roots, tmp_path, monkeypatch):
+    lonely_root = tmp_path / "adapters-only"
+    adapter = lonely_root / "minimax-h3" / "adapters" / "sample.safetensors"
+    adapter.parent.mkdir(parents=True)
+    adapter.write_bytes(b"adapter")
+    monkeypatch.setenv("LOCALMODELDESK_MODEL_SCAN_ROOTS", str(lonely_root))
+    assert firstrun.recognized_model_keys(lonely_root) == []
+    assert firstrun.discover_model_roots(roots) == []
+
+
 def test_apply_discovered_writes_only_when_called_explicitly(roots, tmp_path, monkeypatch):
     partial, complete = _seed_trees(tmp_path)
     monkeypatch.setenv("LOCALMODELDESK_MODEL_SCAN_ROOTS", os.pathsep.join((str(partial), str(complete))))

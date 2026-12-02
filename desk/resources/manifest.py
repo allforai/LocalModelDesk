@@ -37,6 +37,7 @@ class ManifestFile:
     repo: str | None = None
     revision: str | None = None
     source_path: str | None = None
+    sha256: str | None = None
 
     def to_json(self) -> dict:
         return {key: value for key, value in asdict(self).items() if value is not None}

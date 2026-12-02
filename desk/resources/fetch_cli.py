@@ -10,6 +10,7 @@ Stdlib only and no package imports: the service runs it with the bundled python 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import http.client
 import json
 import os
@@ -40,9 +41,14 @@ def file_url(endpoint: str, repo: str, rel_path: str, revision: str) -> str:
     return f"{endpoint.rstrip('/')}/{repo}/resolve/{urllib.parse.quote(revision)}/{urllib.parse.quote(rel_path)}"
 
 
-def fetch_file(url: str, final: Path, part: Path, size: int, *, headers: dict,
+def file_sha256(path: Path) -> str:
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
+def fetch_file(url: str, final: Path, part: Path, size: int, *, headers: dict, sha256: str | None = None,
                opener=urllib.request.urlopen) -> str:
-    if final.exists() and final.stat().st_size == size:
+    if final.exists() and final.stat().st_size == size and (not sha256 or file_sha256(final) == sha256):
         return "skipped"
     part.parent.mkdir(parents=True, exist_ok=True)
     final.parent.mkdir(parents=True, exist_ok=True)
@@ -72,6 +78,9 @@ def fetch_file(url: str, final: Path, part: Path, size: int, *, headers: dict,
     got = part.stat().st_size
     if got != size:
         raise OSError(f"{final.name}: 期望 {size} 字节，实际 {got} 字节")
+    if sha256 and file_sha256(part) != sha256:
+        part.unlink()
+        raise OSError(f"{final.name}: SHA-256 校验未通过")
     os.replace(part, final)
     return "done"
 
@@ -108,7 +117,8 @@ def main(argv: list[str] | None = None, *, sleep=time.sleep) -> int:
                        item.get("source_path") or rel, item.get("revision") or args.revision)
         for attempt in range(1, RETRIES + 1):
             try:
-                result = fetch_file(url, local_dir / rel, part_path(local_dir, rel), size, headers=headers)
+                result = fetch_file(url, local_dir / rel, part_path(local_dir, rel), size,
+                                    headers=headers, sha256=item.get("sha256"))
                 print(f"{result} {rel}", flush=True)
                 break
             except TRANSIENT as exc:

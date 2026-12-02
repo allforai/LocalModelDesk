@@ -111,6 +111,27 @@ def test_video_argv_and_running_state(tmp_path):
     assert completed.wait(5)
 
 
+def test_orbit_uses_first_frame_for_missing_last_frame_and_keeps_steps(tmp_path, monkeypatch):
+    from desk.media import service as video_module
+
+    service, deps = make_service(tmp_path)
+    asset = "a" * 32 + ".png"
+    first = tmp_path / "outputs" / ".inputs" / asset
+    first.parent.mkdir(parents=True)
+    first.write_bytes(b"test image")
+    recipe = {"steps": None, "sampler": "paired_res_multistep", "encoding": "comfy",
+              "strength": 1.0, "trigger": "", "mirror_first_frame": True}
+    monkeypatch.setattr(service, "_resolve_video_lora", lambda *_: (tmp_path / "orbit.safetensors", recipe))
+    monkeypatch.setattr(video_module, "h3_adapter_worker", lambda _: (["/fake/python", "h3_adapter_cli.py"], {}))
+    result = finished_snapshot(service, lambda: service.start_video_job(
+        prompt="camera orbit", width=512, height=288, frames=73, steps=22, mode="image",
+        first_frame=asset, session_id=video_session(deps), lora_id="orbit", lora_sha256="hash"))
+    argv = deps.executor.spawned[0]["cmd"]
+    assert argv[argv.index("--first-frame") + 1] == argv[argv.index("--last-frame") + 1] == str(first)
+    assert argv[argv.index("--steps") + 1] == "22"
+    assert result["params"]["lora"]["steps"] == 22
+
+
 def test_concurrent_start_allows_one_running_job_and_releases_its_permit_once(tmp_path):
     service, deps = make_service(tmp_path, executor=FakeExecutor("block"))
     start = threading.Barrier(2)

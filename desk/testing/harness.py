@@ -125,6 +125,7 @@ class TestHarness:
                 self._unsubscribe = None
             self.gateway.stop()
             self.app.shutdown()
+            self.resources.h3_adapters.close()
             self._closed = True
 
     def __enter__(self):
@@ -363,6 +364,7 @@ def launch_test_harness(
         append_history=library.append_history,
         executor=FakeMediaExecutor(media_script),
         media_sessions=library.media_sessions,
+        resolve_video_lora=resources.h3_adapters.resolve,
         clock=clock,
     )
     app = DeskApp("127.0.0.1", 0)

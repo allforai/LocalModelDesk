@@ -109,10 +109,15 @@ export function createSettingsPane(root, ctx = {}) {
     setError("");
     try {
       const result = await api.discoverModels();
-      if (!result.found) { els.modelsResult.textContent = "未发现可识别的本地模型目录"; return; }
-      els.modelsRoot.value = result.models_root;
-      const count = result.candidates?.[0]?.model_keys?.length ?? 0;
-      els.modelsResult.textContent = `已自动采用：${result.models_root}${count ? `（识别 ${count} 个模型）` : ""}`;
+      let message = "未发现可识别的本地模型目录";
+      if (result.found) {
+        els.modelsRoot.value = result.models_root;
+        const count = result.candidates?.[0]?.model_keys?.length ?? 0;
+        message = `已自动采用：${result.models_root}${count ? `（识别 ${count} 个模型）` : ""}`;
+      }
+      els.modelsResult.textContent = message;
+      const { presets } = await api.scanH3Loras();
+      els.modelsResult.textContent = `${message} · 找到 ${presets.filter((p) => p.state === "present").length} 个 LoRA 预设的权重`;
     } catch (error) { setError(error.message); }
   }
 

@@ -42,6 +42,7 @@ def build_routes(service: MediaService) -> list[tuple[str, str, Handler]]:
             audio_start=payload.get("audio_start", 0), use_audio=payload.get("use_audio", True),
             seed=payload.get("seed"),
             session_id=payload.get("session_id"), continues=payload.get("continues"), refs=payload.get("refs"),
+            lora_id=payload.get("lora_id"), lora_sha256=payload.get("lora_sha256"),
             force=bool(payload.get("force", False))))
 
     def start_music(body, _query):

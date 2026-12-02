@@ -64,7 +64,7 @@ def test_requirements_locks_are_pinned():
         "desk": "mlx-lm==0.31.3",
         "vision": "mlx-vlm==0.7.12",
         "music": "mlx-minimax-music3==0.0.1a0",
-        "h3": "mlx-h3==0.0.1a3",
+        "h3": "mlx-h3 @ git+https://github.com/appautomaton/mlx-h3.git@adee6a39f8d0dc639e6c5e371fdafb7ef19e4dad",
     }
     for name, top in tops.items():
         lock = REPO / "packaging" / f"requirements-{name}.txt"
@@ -73,7 +73,8 @@ def test_requirements_locks_are_pinned():
                  if line.strip() and not line.strip().startswith("#")]
         assert lines, f"{lock} is empty"
         for line in lines:
-            assert re.fullmatch(r"[A-Za-z0-9._\[\],-]+==[A-Za-z0-9.!+-]+", line), (
+            assert (re.fullmatch(r"[A-Za-z0-9._\[\],-]+==[A-Za-z0-9.!+-]+", line)
+                    or (name == "h3" and line == top)), (
                 f"{lock}: unpinned line {line!r}"
             )
         assert top in text, f"{lock} is missing top-level pin {top}"

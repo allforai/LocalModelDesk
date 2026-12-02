@@ -16,6 +16,12 @@ test("video 条目带种子与顶层 refs（V-05、V-61）", () => {
   assert.equal("refs" in fillPlan({ kind: "video", refs: {}, params: { prompt: "p" } }).fields, false);
 });
 
+test("video 原会话不可用时，回填计划仍带原 LoRA 版本", () => {
+  const lora = { id: "larry", sha256: "pinned", revision: "original" };
+  const plan = fillPlan({ kind: "video", params: { prompt: "p", lora } });
+  assert.deepEqual(plan.fields.lora, lora);
+});
+
 test("video 条目 mode music_ref 带 ref_image 与 audio_start（素材库回填要恢复参考图与起始秒）", () => {
   const plan = fillPlan({ kind: "video", params: { prompt: "p", width: 512, height: 288, frames: 49, steps: 16,
     mode: "music_ref", ref_image: "abc.png", audio_start: 12 } });

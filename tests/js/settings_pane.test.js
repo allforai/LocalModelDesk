@@ -106,6 +106,7 @@ test("settings 面板可扫描、应用并重新进入模型目录设置", async
     if (path === "/api/gateway/config") return new Response(JSON.stringify({ config: {}, status: {} }), { status: 200 });
     if (path === "/api/config" && (options.method ?? "GET") === "GET") return new Response(JSON.stringify({ models_root: "/wrong" }), { status: 200 });
     if (path === "/api/models/discover") return new Response(JSON.stringify({ found: true, models_root: "/found", candidates: [{ model_keys: ["h3", "glm"] }] }), { status: 200 });
+    if (path === "/api/resources/h3-loras/scan") return new Response(JSON.stringify({ presets: [{ state: "present" }, { state: "missing" }] }));
     if (path === "/api/first-run") return new Response(JSON.stringify({ models_root: "/manual" }), { status: 200 });
     return new Response(JSON.stringify({ first_run_done: false }), { status: 200 });
   };
@@ -118,6 +119,7 @@ test("settings 面板可扫描、应用并重新进入模型目录设置", async
     await controls.get("[data-settings-models-scan]").click();
     assert.equal(controls.get("[data-settings-models-root]").value, "/found");
     assert.match(controls.get("[data-settings-models-result]").textContent, /识别 2 个模型/);
+    assert.match(controls.get("[data-settings-models-result]").textContent, /找到 1 个 LoRA/);
     controls.get("[data-settings-models-root]").value = "/manual";
     await controls.get("[data-settings-models-apply]").click();
     await controls.get("[data-settings-models-reset]").click();

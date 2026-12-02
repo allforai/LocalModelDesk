@@ -13,7 +13,7 @@ from typing import Any, Callable
 
 from . import compose
 from .audio import wav_seconds, wav_seconds_exact
-from .commands import build_h3_command, build_music_command, build_image_command
+from .commands import build_h3_command, build_music_command, build_image_command, h3_adapter_worker
 from .inputs import save_input, resolve_input, discard_input
 from desk.library.errors import NotFoundError
 from desk.library.media_sessions import SegmentMissing
@@ -141,7 +141,7 @@ def _timed_parts(parts: list) -> list[tuple[Path, float]]:
 class MediaService:
     def __init__(self, *, resolve_paths, probe_capabilities, arbiter, list_catalog,
                  append_history, executor, media_sessions, ref_slots: dict | None = None,
-                 clock: Callable[[], float] = time.time,
+                 clock: Callable[[], float] = time.time, resolve_video_lora=None,
                  term_grace_s: float = 5.0, log_limit: int = DEFAULT_LOG_LIMIT):
         """`measurements`/`measurements_path`/`available_bytes` are Task 7's media
         calibration seam (R-budget-06): optional, off by default. When all three
@@ -163,6 +163,7 @@ class MediaService:
         self._resolve_paths, self._probe_capabilities, self._arbiter = resolve_paths, probe_capabilities, arbiter
         self._list_catalog, self._append_history, self._executor = list_catalog, append_history, executor
         self._sessions = media_sessions
+        self._resolve_video_lora = resolve_video_lora
         self._ref_slots = ref_slots if ref_slots is not None else {"video": {
             "first_frame": "image", "soundtrack": "music", "ref_image": "image", "ref_audio": "music"}}
         self._clock, self._term_grace_s, self._log_limit = clock, term_grace_s, log_limit
@@ -290,7 +291,7 @@ class MediaService:
     def start_video_job(self, *, prompt, width, height, frames, steps,
                         mode="text", first_frame=None, last_frame=None, ref_video=None, ref_image=None,
                         audio_start=0, use_audio=True, seed=None, session_id=None, continues=None, refs=None,
-                        force=False) -> dict:
+                        force=False, lora_id=None, lora_sha256=None) -> dict:
         _nonempty("prompt", prompt, code="prompt_required", message="请填写视频提示词")
         for name, value in (("width", width), ("height", height), ("frames", frames), ("steps", steps)):
             _positive_int(name, value)
@@ -319,6 +320,19 @@ class MediaService:
             raise MediaError("invalid_params", "素材与生成模式不匹配", 400)
         session_id = self._check_session("video", session_id, required=True)
         _check_ref_names(refs, VIDEO_REF_NAMES[mode])   # B-32: refs are checked after the session
+        lora_path, lora_recipe = None, None
+        if lora_id is not None or lora_sha256 is not None:
+            from ..resources.errors import ResourceError
+            if not isinstance(lora_id, str) or not lora_id:
+                raise MediaError("invalid_params", "LoRA 预设无效", 400)
+            if not self._resolve_video_lora:
+                raise MediaError("lora_incompatible", "当前运行时不支持视频 LoRA", 409)
+            try:
+                lora_path, lora_recipe = self._resolve_video_lora(lora_id, lora_sha256, "image" if continues else mode)
+            except ResourceError as exc:
+                raise MediaError(exc.code, exc.message, exc.http_status, exc.detail) from exc
+            steps = lora_recipe["steps"] or steps
+            lora_recipe = {**lora_recipe, "steps": steps}
         join, made = None, []   # made: files this request extracted, removed again on any refusal (B-37)
         root = Path(self._resolve_paths().outputs_root)
         if continues is not None:
@@ -340,6 +354,8 @@ class MediaService:
                 raise MediaError("invalid_input", str(exc), 400) from exc
             params = {"prompt": prompt, "width": width, "height": height, "frames": frames, "steps": steps,
                       "seed": _check_seed(seed)}
+            if lora_recipe is not None:
+                params["lora"] = lora_recipe
             if mode == "music_ref":
                 self._check_idle()
                 clip = self._clip_audio(ref_paths["ref_audio"], audio_start,
@@ -352,7 +368,7 @@ class MediaService:
                 params.update(mode=mode, use_audio=use_audio, **{key: value[0] for key, value in assets.items()})
             return self._start("video", params, force=force, session_id=session_id,
                                attempt_extra={"refs": stored_refs, "continues": continues}, join=join,
-                               ref_paths=ref_paths, clip_path=clip_path)
+                               ref_paths=ref_paths, clip_path=clip_path, lora_path=lora_path)
         except Exception:
             for path in made:
                 path.unlink(missing_ok=True)
@@ -512,7 +528,7 @@ class MediaService:
     def _start(self, kind: str, params: dict, *, force: bool = False, session_id: str | None = None,
               attempt_extra: dict | None = None, join: dict | None = None,
               compose_command: Callable[[str, Path], list[str]] | None = None, output_prefix: str | None = None,
-              ref_paths: dict | None = None, clip_path: Path | None = None) -> dict:
+              ref_paths: dict | None = None, clip_path: Path | None = None, lora_path: Path | None = None) -> dict:
         """`join` (from `_join_plan`) makes the job join the chain into a finished file after the model (B-38).
 
         `compose_command(ffmpeg, output) -> argv` makes it an ffmpeg-only job instead (compose B-45,
@@ -547,14 +563,25 @@ class MediaService:
                     command_params = dict(params)
                     command_params.pop("mode", None)
                     command_params.pop("audio_start", None)
+                    recipe = command_params.pop("lora", None)
+                    prefix, extra_env = roots.mlx_h3_cmd, dict(roots.mlx_h3_env)
+                    if lora_path is not None and recipe is not None:
+                        if recipe.get("encoding", "turbo") == "turbo":
+                            command_params["turbo_lora"] = lora_path
+                        else:
+                            prefix, extra_env = h3_adapter_worker(roots)
+                            profile = {"pika_renoise": "pika", "paired_euler_shift6": "lightx"}.get(recipe["sampler"], "base")
+                            prefix = [*prefix, str(lora_path), recipe["encoding"], str(recipe["strength"]),
+                                      profile, str(params["seed"]), recipe["trigger"]]
                     for key in ("first_frame", "last_frame", "ref_video", "ref_image"):
                         if command_params.get(key):
                             command_params[key] = resolve_input(root, command_params[key], "video" if key == "ref_video" else "image")
                     for key in ("first_frame", "ref_image", "ref_audio"):
                         if ref_paths and ref_paths.get(key):
                             command_params[key] = ref_paths[key]
-                    command = build_h3_command(tuple(roots.mlx_h3_cmd), model_root, output=output, **command_params)
-                    extra_env = dict(roots.mlx_h3_env)
+                    if recipe and recipe.get("mirror_first_frame") and not command_params.get("last_frame"):
+                        command_params["last_frame"] = command_params.get("first_frame")
+                    command = build_h3_command(prefix, model_root, output=output, **command_params)
                 elif kind == "music":
                     output = root / f"music3-{stamp}-{uuid.uuid4().hex[:8]}.wav"
                     command = build_music_command(Path(roots.music_python), Path(roots.media_cli_dir) / "music3_cli.py", model_root, output=output, **params)
