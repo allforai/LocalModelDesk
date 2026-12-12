@@ -50,6 +50,8 @@ rsync -a --exclude '__pycache__' --exclude '.pytest_cache' "$REPO/desk/" "$RES/d
 # The settings installer must work from the app alone, without a checkout.
 mkdir -p "$RES/desk/pi_integration/bundled"
 cp "$REPO/integrations/pi/lmdesk.ts" "$RES/desk/pi_integration/bundled/lmdesk.ts"
+mkdir -p "$RES/integrations/omlx"
+cp "$REPO"/integrations/omlx/*.json "$RES/integrations/omlx/"
 
 mkdir -p "$RES/bin"
 cat > "$RES/bin/lmdesk" <<'SH'
