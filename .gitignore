@@ -63,3 +63,12 @@ docs/cross-exam/2026-10-14-localmodeldesk-full/*
 !docs/cross-exam/2026-10-14-localmodeldesk-full/ledger.json
 !docs/cross-exam/2026-10-14-localmodeldesk-full/requirements.json
 !docs/cross-exam/2026-10-14-localmodeldesk-full/visual/
+
+# Raw local review captures can include commands, account paths and session data.
+docs/cross-exam/**/evidence/
+.allforai/**/evidence/
+integrations/pi/evidence/
+.allforai/bootstrap/run-log.jsonl
+.allforai/bootstrap/input-observations/
+
+.allforai/**/screens*/

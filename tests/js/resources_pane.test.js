@@ -204,7 +204,7 @@ test("resources header shows the models root (F11/W8)", async () => {
   const previous = globalThis.fetch;
   globalThis.fetch = async (url) => ({ ok: true, status: 200, json: async () => {
     const path = String(url);
-    if (path.startsWith("/api/config")) return { models_root: "~/LocalModelDesk" };
+    if (path.startsWith("/api/config")) return { models_root: "/Users/example/LocalModelDesk" };
     if (path.includes("catalog")) return [];
     if (path.startsWith("/api/resources/status")) return { models: [] };
     if (path === "/api/resources/download") return {};
@@ -213,7 +213,7 @@ test("resources header shows the models root (F11/W8)", async () => {
   try {
     const pane = createResourcesPane(root);
     await pane.refresh();
-    assert.ok(parts["res-root"].textContent.includes("~/LocalModelDesk"), parts["res-root"].textContent);
+    assert.ok(parts["res-root"].textContent.includes("/Users/example/LocalModelDesk"), parts["res-root"].textContent);
   } finally { globalThis.fetch = previous; }
 });
 

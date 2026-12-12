@@ -9,7 +9,7 @@ import json, shutil, subprocess, sys, hashlib
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-CE = "~/.claude/plugins/marketplaces/myskills/claude/meta-skill/scripts/capture_evidence.py"
+CE = str(Path.home() / ".claude/plugins/marketplaces/myskills/claude/meta-skill/scripts/capture_evidence.py")
 OUT = REPO / ".allforai/verify/evidence/mutation"
 MUTATIONS = [
     ("m1-refine-drops-seed", "desk/static/js/panes/image.js",

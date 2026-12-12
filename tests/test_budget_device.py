@@ -63,15 +63,15 @@ def test_probe_returns_none_for_a_missing_interpreter(tmp_path):
     assert probe_gpu_capacity(tmp_path / "no-such-python") is None
 
 
-@pytest.mark.parametrize("venv", ["~/LocalModelDesk/.venv-desk/bin/python3"])
-def test_probe_reads_the_real_machine_when_mlx_is_available(venv):
+def test_probe_reads_the_real_machine_when_mlx_is_available():
     """真机探针：装了 mlx 的解释器要能问出这台机器的能力。
 
     只断言形状与量级关系，不断言具体数字——那随机器变。
     没装 mlx 的环境（CI、别人的机器）跳过。
     """
     from pathlib import Path
-    if not Path(venv).exists():
+    venv = Path(__file__).resolve().parents[1] / ".venv-desk/bin/python3"
+    if not venv.exists():
         pytest.skip("这台机器上没有装了 mlx 的 venv")
     cap = probe_gpu_capacity(venv)
     if cap is None:

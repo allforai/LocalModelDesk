@@ -3,7 +3,7 @@
 
 This may be slow and depends on real disk state, so it is for human use only:
 
-    python3 scripts/verify_real_models.py --models-root ~/LocalModelDesk \
+    python3 scripts/verify_real_models.py --models-root "$PWD" \
         --data-root /tmp/lmd-rg1 --refresh
 """
 

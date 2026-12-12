@@ -10,7 +10,7 @@
 """
 from shell_helpers import stale_shell_app_pids
 
-REAL_APP = "  30794   ~/LocalModelDesk/dist/LocalModelDesk.app/Contents/MacOS/LocalModelDesk"
+REAL_APP = "  30794   /Users/example/LocalModelDesk/dist/LocalModelDesk.app/Contents/MacOS/LocalModelDesk"
 STALE = "   9532   /var/folders/yk/1lz/T/shellapp-3sp5rr7m/LocalModelDeskShell"
 OTHER = "  12345   /usr/bin/python3 -m pytest tests"
 
@@ -25,7 +25,7 @@ def test_never_touches_a_shell_binary_outside_the_temp_dir():
     这条是「限定必须在 shellapp- 目录下」那半条规则的唯一证据：去掉目录限定后
     只有这条会红（用户装的 app 二进制叫 LocalModelDesk，不带 Shell，本来就不匹配）。
     """
-    local_build = "  4242   ~/LocalModelDesk/build/LocalModelDeskShell"
+    local_build = "  4242   /Users/example/LocalModelDesk/build/LocalModelDeskShell"
     assert stale_shell_app_pids(local_build) == []
     assert stale_shell_app_pids("\n".join([local_build, STALE])) == [9532]
 
