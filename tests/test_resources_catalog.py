@@ -6,6 +6,7 @@ from desk.resources.errors import UnknownModelError
 
 GOLDEN = [
     ("qwen38-flash-next", "chat", "mlx-community/Qwen3.8-Flash-Next-Uncensored-oQ5e-mtp", "llms/mlx-community/Qwen3.8-Flash-Next-Uncensored-oQ5e-mtp", 128.54 * 10**9 / 1024**3),
+    ("deepseek-v41-flash-1017", "chat", "bearzi/DeepSeek-V4.1-Flash-1017-abliterated-oQ4e-mtp", "llms/bearzi/DeepSeek-V4.1-Flash-1017-abliterated-oQ4e-mtp", 432040351632 / 1024**3),
     ("qwen-image", "image", "Qwen/Qwen-Image-2.1", "image-models/qwen-image-2.1-heretic", 30.9),
     ("h3", "video", "appautomaton/minimax-h3-base-8bit-mlx", "minimax-h3", 103.0),
     ("music3", "music", "appautomaton/MiniMax-Music3-MLX", "minimax-music3", 27.0),
@@ -17,24 +18,24 @@ GOLDEN = [
 ]
 
 
-def test_exactly_nine_entries_matching_golden_list():
+def test_exactly_ten_entries_matching_golden_list():
     assert [(e.key, e.group, e.hf_repo, e.relpath, e.gb) for e in CATALOG] == GOLDEN
 
 
 def test_keys_unique_and_group_distribution():
     keys = [e.key for e in CATALOG]
-    assert len(set(keys)) == 9
+    assert len(set(keys)) == 10
     groups = [e.group for e in CATALOG]
     assert groups.count("video") == 1
     assert groups.count("music") == 1
     assert groups.count("image") == 1
-    assert groups.count("chat") == 6
+    assert groups.count("chat") == 7
 
 
 def test_chat_entries_carry_quant_params_gb():
     for model in CATALOG:
         if model.group == "chat":
-            assert model.quant in ("4bit", "8bit", "oQ5e")
+            assert model.quant in ("4bit", "8bit", "oQ5e", "oQ4e")
             assert model.params
             assert model.gb > 0
             assert isinstance(model.vision, bool)
@@ -50,7 +51,7 @@ def test_list_catalog_returns_fresh_list():
     listed = list_catalog()
     assert listed == list(CATALOG)
     listed.append("junk")
-    assert len(CATALOG) == 9
+    assert len(CATALOG) == 10
 
 
 def test_entry_lookup_and_unknown_key():

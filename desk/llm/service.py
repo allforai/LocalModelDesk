@@ -9,7 +9,7 @@ from typing import Any
 
 from ..arbiter.state import still_holds
 from .backend import BackendHttpError
-from .omlx import MODEL_ALIAS
+from .omlx import MODEL_KEY, model_alias
 from .sampling import model_sampling_defaults
 from .content import normalize_content, has_images, uses_vision
 from .state import (
@@ -578,15 +578,16 @@ class LlmService:
             else:
                 payload["chat_template_kwargs"] = {"enable_thinking": request["enable_thinking"]}
         if getattr(entry, "backend", "") == "omlx":
-            payload["model"] = MODEL_ALIAS
+            payload["model"] = model_alias(entry.key)
             payload.pop("enable_thinking", None)
             if "enable_thinking" in request:
                 payload["chat_template_kwargs"] = {"enable_thinking": request["enable_thinking"]}
-            thinking = request.get("enable_thinking", True)
-            payload.setdefault("temperature", 1.0 if thinking else .7)
-            payload.setdefault("top_p", .95 if thinking else .8)
-            payload.setdefault("top_k", 20)
-            payload.setdefault("presence_penalty", 0.0 if thinking else 1.5)
+            if entry.key == MODEL_KEY:
+                thinking = request.get("enable_thinking", True)
+                payload.setdefault("temperature", 1.0 if thinking else .7)
+                payload.setdefault("top_p", .95 if thinking else .8)
+                payload.setdefault("top_k", 20)
+                payload.setdefault("presence_penalty", 0.0 if thinking else 1.5)
         for key, value in model_sampling_defaults(model_dir).items():
             payload.setdefault(key, value)
         return payload

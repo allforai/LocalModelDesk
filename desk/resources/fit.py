@@ -39,8 +39,8 @@ def model_fit(entry: ModelEntry, budget: Budget | None, models_root, *, config_e
     """
     if entry.group == GROUP_CHAT:
         if entry.backend == "omlx":
-            from ..llm.omlx import RESERVATION_GIB
-            needed = RESERVATION_GIB * GIB
+            from ..llm.omlx import RESERVATIONS
+            needed = RESERVATIONS[entry.key] * GIB
         else:
             needed = int(entry.gb * GIB)
     else:

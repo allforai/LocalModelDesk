@@ -203,3 +203,27 @@ def test_failed_pinned_preload_fails_fast_and_releases_budget(tmp_path):
     assert bed.proc.terminated
     assert any(c[0] == 'release' for c in bed.calls)
     bed.service.close()
+
+
+def test_deepseek_resident_profile_matches_download_and_budget(tmp_path, monkeypatch):
+    key = 'deepseek-v41-flash-1017'
+    model = entry(key)
+    manifest = ManifestStore(lambda: tmp_path).get(model)
+    weights = [f for f in manifest.files if f.path.endswith('.safetensors')]
+    assert len(weights) == 82 and all(f.sha256 for f in weights)
+    assert manifest.total_bytes == model.disk_bytes
+    assert all(f.revision == model.sources[0]['revision'] for f in manifest.files)
+    directory = model_at(tmp_path)
+    (directory / 'config.json').write_text(json.dumps({'model_type': 'deepseek_v41', 'vision_config': {'depth': 1}}))
+    backend = LocalBackend(lambda: roots_at(tmp_path))
+    monkeypatch.setattr('desk.llm.omlx.subprocess.Popen', Mock())
+    backend.spawn(Path('/desk/python'), directory, 8767, tmp_path / 'server.log')
+    base = tmp_path / 'omlx-deepseek-v41'
+    alias = 'lmdesk-' + key
+    assert (base / 'models' / alias).resolve() == directory
+    settings = json.loads((base / 'model_settings.json').read_text())['models'][alias]
+    assert settings['deepseek_v41_engram_ssd_offload'] is False
+    assert settings['moe_expert_offload_enabled'] is False
+    assert settings['max_context_window'] == model.context_window
+    budget = Budget(Measurements(), None, None, lambda: 0)
+    assert budget.cost('llm', key=key, weights_gb=model.gb).bytes_needed == 420 * 1024**3
