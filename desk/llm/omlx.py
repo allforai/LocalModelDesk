@@ -12,14 +12,15 @@ import subprocess
 
 from .backend import MlxLmBackend
 
-OMLX_REVISION = "2165e75726ba83d9651dbaced61c97728da77bba"
+LEGACY_QWEN_REVISION = "2165e75726ba83d9651dbaced61c97728da77bba"
+OMLX_REVISION = "640b13b8636de7cfcf0ec0ec9ab467dc4537f99f"
 MODEL_KEY = "qwen38-flash-next"
 MODEL_ALIAS = "lmdesk-qwen38-flash-next"
 CONTEXT = 262144
 # Model-card estimate ~84 GiB resident + KV/prefill/vision/MTP headroom.
 # This is a reservation, never a claim of local measurement.
 RESERVATION_GIB = 100
-DEEPSEEK_KEY = "deepseek-v41-flash-1017"
+DEEPSEEK_KEY = "deepseek-v41-flash-1214"
 RESERVATIONS = {MODEL_KEY: RESERVATION_GIB, DEEPSEEK_KEY: 420}
 WINDOWS = {MODEL_KEY: CONTEXT, DEEPSEEK_KEY: 131072}
 
@@ -78,9 +79,10 @@ assert mlx_vlm_qwen4_exp_compat._APPLIED or mlx_vlm_qwen4_exp_compat.apply_mlx_v
 from mlx_vlm.models.qwen4_exp import Model
 s=ModelSettings(qwen4_ple_ssd_offload=True, mtp_enabled=True, mtp_fixed_depth=3, turboquant_kv_enabled=True, turboquant_kv_bits=4)
 """
+        revisions = (OMLX_REVISION,) if entry.key == DEEPSEEK_KEY else (OMLX_REVISION, LEGACY_QWEN_REVISION)
         probe += """d=json.loads(m.distribution('omlx').read_text('direct_url.json') or '{}')
-assert d.get('vcs_info',{}).get('commit_id') == %r, 'oMLX source revision mismatch'
-""" % OMLX_REVISION
+assert d.get('vcs_info',{}).get('commit_id') in %r, '请用 scripts/install-omlx-runtime.sh 安装 oMLX 0.8.6rc2 并在设置中选择新 Python'
+""" % (revisions,)
         try:
             result = subprocess.run([str(python), "-I", "-c", probe], capture_output=True, text=True, timeout=45)
         except subprocess.TimeoutExpired as exc:
@@ -97,7 +99,7 @@ assert d.get('vcs_info',{}).get('commit_id') == %r, 'oMLX source revision mismat
             return super().spawn(python, model_path, port, log_path, extra_args, draft)
         roots = self._roots()
         alias = model_alias(DEEPSEEK_KEY) if deepseek else MODEL_ALIAS
-        base = roots.data_root / ("omlx-deepseek-v41" if deepseek else "omlx-qwen38")
+        base = roots.data_root / ("omlx-deepseek-v41-1214" if deepseek else "omlx-qwen38")
         models = base / "models"
         models.mkdir(parents=True, exist_ok=True)
         link = models / alias

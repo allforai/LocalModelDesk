@@ -206,11 +206,11 @@ def test_failed_pinned_preload_fails_fast_and_releases_budget(tmp_path):
 
 
 def test_deepseek_resident_profile_matches_download_and_budget(tmp_path, monkeypatch):
-    key = 'deepseek-v41-flash-1017'
+    key = 'deepseek-v41-flash-1214'
     model = entry(key)
     manifest = ManifestStore(lambda: tmp_path).get(model)
     weights = [f for f in manifest.files if f.path.endswith('.safetensors')]
-    assert len(weights) == 82 and all(f.sha256 for f in weights)
+    assert len(weights) == 48 and all(f.sha256 for f in weights)
     assert manifest.total_bytes == model.disk_bytes
     assert all(f.revision == model.sources[0]['revision'] for f in manifest.files)
     directory = model_at(tmp_path)
@@ -218,7 +218,7 @@ def test_deepseek_resident_profile_matches_download_and_budget(tmp_path, monkeyp
     backend = LocalBackend(lambda: roots_at(tmp_path))
     monkeypatch.setattr('desk.llm.omlx.subprocess.Popen', Mock())
     backend.spawn(Path('/desk/python'), directory, 8767, tmp_path / 'server.log')
-    base = tmp_path / 'omlx-deepseek-v41'
+    base = tmp_path / 'omlx-deepseek-v41-1214'
     alias = 'lmdesk-' + key
     assert (base / 'models' / alias).resolve() == directory
     settings = json.loads((base / 'model_settings.json').read_text())['models'][alias]

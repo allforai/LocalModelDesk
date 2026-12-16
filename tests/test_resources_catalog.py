@@ -6,7 +6,7 @@ from desk.resources.errors import UnknownModelError
 
 GOLDEN = [
     ("qwen38-flash-next", "chat", "mlx-community/Qwen3.8-Flash-Next-Uncensored-oQ5e-mtp", "llms/mlx-community/Qwen3.8-Flash-Next-Uncensored-oQ5e-mtp", 128.54 * 10**9 / 1024**3),
-    ("deepseek-v41-flash-1017", "chat", "bearzi/DeepSeek-V4.1-Flash-1017-abliterated-oQ4e-mtp", "llms/bearzi/DeepSeek-V4.1-Flash-1017-abliterated-oQ4e-mtp", 432040351632 / 1024**3),
+    ("deepseek-v41-flash-1214", "chat", "hletrd/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-4bit", "llms/hletrd/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-4bit", 432041024282 / 1024**3),
     ("qwen-image", "image", "Qwen/Qwen-Image-2.1", "image-models/qwen-image-2.1-heretic", 30.9),
     ("h3", "video", "appautomaton/minimax-h3-base-8bit-mlx", "minimax-h3", 103.0),
     ("music3", "music", "appautomaton/MiniMax-Music3-MLX", "minimax-music3", 27.0),
@@ -35,7 +35,7 @@ def test_keys_unique_and_group_distribution():
 def test_chat_entries_carry_quant_params_gb():
     for model in CATALOG:
         if model.group == "chat":
-            assert model.quant in ("4bit", "8bit", "oQ5e", "oQ4e")
+            assert model.quant in ("4bit", "8bit", "oQ5e")
             assert model.params
             assert model.gb > 0
             assert isinstance(model.vision, bool)

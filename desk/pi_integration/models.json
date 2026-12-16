@@ -70,8 +70,8 @@
     ]
   },
   {
-    "key": "deepseek-v41-flash-1017",
-    "version": "DeepSeek V4.1 Flash 1017 oQ4e",
+    "key": "deepseek-v41-flash-1214",
+    "version": "DeepSeek V4.1 Flash 1214 MLX 4bit",
     "use_case": "编程与看图",
     "recommended": false,
     "note": "512 GB 机型，Engram 与专家常驻内存。",

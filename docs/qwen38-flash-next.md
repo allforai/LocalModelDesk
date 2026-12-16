@@ -2,11 +2,19 @@
 
 2026-11-07，M5 Max 128 GiB：已安装独立运行时、实际加载权重并完成文本、图片、原生工具调用往返、流式工具往返、pi 真实读文件及 app 图片聊天验收。当前本机 app 已部署并加载 `qwen38-flash-next`；旧模型保留。**尚未验证完整 262144 窗口、视频输入和长时间稳定性。**
 
+## DeepSeek 1214 与 Flash Next 共用运行时
+
+在安装了 Xcode、Metal Toolchain 和 uv 的目标机上，从项目根目录执行以下命令，将 [oMLX 0.8.6rc2](https://github.com/jundot/omlx/tree/640b13b8636de7cfcf0ec0ec9ab467dc4537f99f) 装入新目录。把命令最后输出的 Python 路径粘贴到台面「设置 → DeepSeek 与 Flash Next 运行时」并保存。只使用 Flash Next 的用户也可继续使用下方记录的旧版运行时。
+
+```sh
+scripts/install-omlx-runtime.sh "$HOME/Library/Application Support/LocalModelDesk/runtimes/omlx-0.8.6rc2"
+```
+
 ## 来源与运行时
 
 [模型卡](https://huggingface.co/mlx-community/Qwen3.8-Flash-Next-Uncensored-oQ5e-mtp) 声明源为 OrcaRouter BF16 abliterated，保留完整视觉/视频塔及 Lightning MTP。本接入固定 HF revision `c7d915c693e37fa11810d600b617adb4c36ff596`；38 个文件按 manifest 大小重新核对全部匹配，共 **128,567,787,194 bytes**。使用已下载目录，没有重复下载权重。
 
-运行时固定 [oMLX commit 2165e757](https://github.com/jundot/omlx/tree/2165e75726ba83d9651dbaced61c97728da77bba)，安装后的版本标识为 `0.7.4.dev1`，不是把模型卡作者的旧版版本号冒充本轮环境。源码核实了 `qwen4_exp` 专用兼容层、PLE mmap、原生 MTP、TurboQuant、预加载健康检查和 OpenAI 图像/工具协议；不使用 stock mlx-lm/mlx-vlm 作为此模型的替代加载器。
+当时的运行时固定 [oMLX commit 2165e757](https://github.com/jundot/omlx/tree/2165e75726ba83d9651dbaced61c97728da77bba)，安装后的版本标识为 `0.7.4.dev1`，不是把模型卡作者的旧版版本号冒充本轮环境。源码核实了 `qwen4_exp` 专用兼容层、PLE mmap、原生 MTP、TurboQuant、预加载健康检查和 OpenAI 图像/工具协议；不使用 stock mlx-lm/mlx-vlm 作为此模型的替代加载器。
 
 独立 Python：
 

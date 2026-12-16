@@ -84,7 +84,7 @@ class ManifestStore:
         self._fetcher = fetcher
 
     def get(self, entry: ModelEntry, refresh: bool = False) -> Manifest:
-        if entry.key in ("qwen38-flash-next", "deepseek-v41-flash-1017"):
+        if entry.key in ("qwen38-flash-next", "deepseek-v41-flash-1214"):
             filename = "qwen38-manifest.json" if entry.key == "qwen38-flash-next" else "deepseek-v41-manifest.json"
             data = json.loads(Path(__file__).with_name(filename).read_text())
             return Manifest(repo=entry.hf_repo,

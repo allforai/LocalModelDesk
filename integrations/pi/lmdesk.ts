@@ -50,7 +50,7 @@ const ALLOWLIST = (process.env.LMDESK_TOOLS || "").split(",").map((s) => s.trim(
 const COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const native = openAICompletionsApi();
 const MODELS = [
-  ["deepseek-v41-flash-1017", "DeepSeek V4.1 Flash 1017 oQ4e · 编程与看图"],
+  ["deepseek-v41-flash-1214", "DeepSeek V4.1 Flash 1214 MLX 4bit · 编程与看图"],
   ["qwen38-flash-next", "Qwen3.8 Flash Next oQ5e MTP · 综合主力候选·编程与看图"],
   // Keep IDs stable. Names mirror desk/pi_integration/models.json (contract-tested).
   ["qwen35", "Qwen3.6 35B-A3B 8bit · 最推荐编程"],
@@ -62,7 +62,7 @@ const MODELS = [
 // Local checkpoint config.json text_config.max_position_embeddings, not a tested
 // full-window promise. Actual memory allowance is shown by the desk budget API.
 const CAPABILITIES: Record<string, { context: number; vision: boolean; thinkingLevelMap?: Record<string, string | null> }> = {
-  "deepseek-v41-flash-1017": { context: 131072, vision: true },
+  "deepseek-v41-flash-1214": { context: 131072, vision: true },
   "qwen38-flash-next": { context: 262144, vision: true },
   qwen35: { context: 262144, vision: false },
   superqwen: { context: 262144, vision: true },

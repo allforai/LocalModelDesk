@@ -8,9 +8,9 @@ from desk.testing.scripts import ChatScript, Delta, Done
 from desk.testing.seed import TINY_PNG
 
 
-@pytest.mark.parametrize("key", ["qwen38-flash-next", "deepseek-v41-flash-1017"])
+@pytest.mark.parametrize("key", ["qwen38-flash-next", "deepseek-v41-flash-1214"])
 def test_image_chat_and_runtime_setting(page, tmp_path, monkeypatch, wait_until, key):
-    if key == "deepseek-v41-flash-1017":
+    if key == "deepseek-v41-flash-1214":
         monkeypatch.setattr("desk.budget.budget.Budget.capacity_bytes", lambda self: 480 * 1024**3)
     original = ManifestStore.get
 
@@ -34,7 +34,7 @@ def test_image_chat_and_runtime_setting(page, tmp_path, monkeypatch, wait_until,
         pane.get_by_role('button', name='发送', exact=True).click()
         expect(pane.locator('.msg-assistant .md').last).to_have_text('截图中有代码')
         assert script.requests[0]['messages'][-1]['content'][1]['image_url']['url'].startswith('data:image/png;base64,')
-        if key == 'deepseek-v41-flash-1017':
+        if key == 'deepseek-v41-flash-1214':
             return  # Shared settings persistence is covered by the Qwen case below.
         wait_until(lambda: harness.library.list_chat_sessions()[0]['messages'][0].get('images'))
         page.reload()
@@ -49,12 +49,12 @@ def test_image_chat_and_runtime_setting(page, tmp_path, monkeypatch, wait_until,
 
 
 def test_deepseek_download_button_on_small_mac(page, tmp_path, wait_until):
-    key = 'deepseek-v41-flash-1017'
+    key = 'deepseek-v41-flash-1214'
     with launch_test_harness(tmp_path, model_states={key: 'missing'}) as harness:
         page.goto(harness.base_url)
         page.get_by_text('资源', exact=True).click()
         row = page.locator(f'[data-model="{key}"]')
-        expect(row).to_contain_text('DeepSeek V4.1 Flash 1017')
+        expect(row).to_contain_text('DeepSeek V4.1 Flash 1214')
         row.get_by_role('button', name='下载', exact=True).click()
         wait_until(lambda: len(harness.download_control.spawns) == 1)
         expect(row.get_by_role('button', name='取消')).to_be_visible()
